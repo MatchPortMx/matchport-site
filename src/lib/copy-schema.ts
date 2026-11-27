@@ -39,6 +39,8 @@ export const landingCopySchema = z.object({
     subheadline: z.string().min(1),
     /** Pre-launch line shown where a live counter would be (LP-1 §7.2). */
     prelaunch: z.string().min(1),
+    /** Muted sub-line inside the pre-launch card. */
+    prelaunch_sub: z.string().min(1),
   }),
   benefits: z
     .array(
