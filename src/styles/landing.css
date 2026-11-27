@@ -587,6 +587,13 @@ input[aria-invalid="true"]:focus {
   color: #374151;
   margin-bottom: 4px;
 }
+/* provisional-status marker (DPO MINOR-2) — small, muted, always visible */
+.simplified-aviso .sa-draft-note {
+  font-size: 11px;
+  font-weight: 500;
+  color: #6b7280;
+  margin: 0 0 6px;
+}
 .simplified-aviso p {
   font-size: 11.5px;
   color: #4b5563;

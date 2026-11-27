@@ -103,6 +103,8 @@ export const landingCopySchema = z.object({
   }),
   simplified_aviso: z.object({
     title: z.string().min(1),
+    /** Provisional-status marker shown next to the summary (DPO MINOR-2). */
+    draft_note: z.string().min(1),
     body: z.string().min(1),
     link_text: z.string().min(1),
     link_note: z.string().min(1),

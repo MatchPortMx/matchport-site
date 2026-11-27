@@ -95,6 +95,7 @@ const [before, after] = hero.headline.split(hero.highlight)
           inside the labelled form region) */}
       <div class="simplified-aviso" role="note" aria-label={aviso.title}>
         <span class="sa-title">{aviso.title}</span>
+        <p class="sa-draft-note">{aviso.draft_note}</p>
         <p>
           {aviso.body}{' '}
           <a href="/aviso-de-privacidad">{aviso.link_text}</a> {aviso.link_note}
