@@ -2,21 +2,21 @@
   "landing.es": {
     "meta": {
       "title": "Matchport — Preinscripción para el lanzamiento | Puerto de Manzanillo",
-      "description": "Registra tu empresa y reserva tu lugar para el acceso anticipado a Matchport, la plataforma de forwarding del Puerto de Manzanillo."
+      "description": "Registra tu empresa y solicita acceso anticipado a Matchport, la plataforma de forwarding del Puerto de Manzanillo."
     },
     "hero": {
       "logo_alt": "Logotipo de Matchport",
       "eyebrow": "Lanzamiento 2026 · Puerto de Manzanillo",
       "headline": "La plataforma de forwarding del Puerto de Manzanillo",
       "highlight": "forwarding",
-      "subheadline": "Conecta tu carga con transportistas en Manzanillo. Regístrate hoy y reserva tu lugar para el acceso anticipado.",
+      "subheadline": "Conecta tu carga con transportistas en Manzanillo. Regístrate hoy y solicita acceso anticipado.",
       "prelaunch": "Sé de las primeras empresas en Manzanillo en probar Matchport.",
       "prelaunch_sub": "Grupo fundador · Puerto de Manzanillo"
     },
     "benefits": [
       {
-        "title": "Acceso anticipado",
-        "description": "Entre las primeras empresas en usar Matchport durante el lanzamiento."
+        "title": "Solicita acceso anticipado",
+        "description": "Tu empresa será considerada entre las primeras para usar Matchport durante el lanzamiento."
       },
       {
         "title": "Beneficios de lanzamiento",
@@ -29,7 +29,7 @@
     ],
     "form": {
       "title": "Registra tu empresa",
-      "subtitle": "Completa el formulario y reserva tu acceso anticipado. Te contactaremos antes del lanzamiento.",
+      "subtitle": "Completa el formulario y solicita acceso anticipado. Te contactaremos antes del lanzamiento.",
       "submit": "Confirmar mi pre-registro",
       "optional": "(opcional)",
       "honeypot_label": "No completar este campo",
