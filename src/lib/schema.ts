@@ -27,7 +27,10 @@ export const preRegisterSchema = z
     role_hint: z.enum(ROLE_HINTS),
     full_name: z.string().trim().min(2).max(120),
     company_name: z.string().trim().min(1).max(160).optional(),
-    email: z.string().trim().toLowerCase().email().max(254),
+    // z.email() (zod 4) validates its format before any later .trim() runs,
+    // so the trim/lowercase chain pipes into it — whitespace-padded input is
+    // still trimmed BEFORE validation, matching the previous behavior.
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
     phone: z
       .string()
       .trim()

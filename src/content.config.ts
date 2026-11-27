@@ -1,5 +1,7 @@
-import { defineCollection, z } from 'astro:content'
+import { defineCollection } from 'astro:content'
 import { file, glob } from 'astro/loaders'
+// `z` re-exported from `astro:content` is deprecated in Astro 7.
+import { z } from 'astro/zod'
 import { landingCopySchema } from './lib/copy-schema'
 
 /**
