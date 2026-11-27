@@ -244,14 +244,13 @@ input:focus {
   border-color: var(--blue);
   box-shadow: 0 0 0 3px rgba(32, 85, 212, 0.1);
 }
-input.error {
+/* invalid state — the island sets aria-invalid on failed validation */
+input[aria-invalid="true"] {
   border-color: #ef4444;
 }
-input.error:focus {
+input[aria-invalid="true"]:focus {
+  border-color: #ef4444;
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
-}
-input.valid {
-  border-color: var(--success);
 }
 
 .phone-group {
