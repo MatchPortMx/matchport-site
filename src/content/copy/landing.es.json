@@ -32,6 +32,7 @@
       "subtitle": "Completa el formulario y reserva tu acceso anticipado. Te contactaremos antes del lanzamiento.",
       "submit": "Confirmar mi pre-registro",
       "optional": "(opcional)",
+      "honeypot_label": "No completar este campo",
       "roles": {
         "legend": "Tipo de participante",
         "options": [

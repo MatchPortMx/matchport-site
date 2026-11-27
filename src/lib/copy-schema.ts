@@ -55,6 +55,8 @@ export const landingCopySchema = z.object({
     submit: z.string().min(1),
     /** Suffix appended to labels of optional fields. */
     optional: z.string().min(1),
+    /** Label for the hidden honeypot field (aria-hidden, off-screen). */
+    honeypot_label: z.string().min(1),
     roles: z.object({
       legend: z.string().min(1),
       options: z.array(roleOptionSchema).min(1),

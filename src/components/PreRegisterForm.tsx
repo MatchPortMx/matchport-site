@@ -235,7 +235,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
     <form className="form-island" noValidate onSubmit={handleSubmit}>
       {/* honeypot — off-screen, hidden from AT, never announced */}
       <div className="hp-field" aria-hidden="true">
-        <label htmlFor={fid('hp')}>No completar este campo</label>
+        <label htmlFor={fid('hp')}>{form.honeypot_label}</label>
         <input
           id={fid('hp')}
           name="website"
