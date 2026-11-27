@@ -90,14 +90,16 @@ const [before, after] = hero.headline.split(hero.highlight)
       <!-- pre-registration form island (client:visible — the only JS on the page) -->
       <PreRegisterForm client:visible copy={copy} />
 
-      {/* simplified aviso (LP-1 §3) — next to the submit button */}
-      <aside class="simplified-aviso" aria-label={aviso.title}>
+      {/* simplified aviso (LP-1 §3) — next to the submit button
+          (role=note, not an aside: a complementary landmark must not nest
+          inside the labelled form region) */}
+      <div class="simplified-aviso" role="note" aria-label={aviso.title}>
         <span class="sa-title">{aviso.title}</span>
         <p>
           {aviso.body}{' '}
           <a href="/aviso-de-privacidad">{aviso.link_text}</a> {aviso.link_note}
         </p>
-      </aside>
+      </div>
     </section>
   </main>
   <Footer copy={copy.footer} />
