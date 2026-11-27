@@ -665,7 +665,14 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
             onChange={(e) => setField('consent_aviso', e.currentTarget.checked)}
           />
           <label htmlFor={fid('consent-aviso')}>
-            {cb.aviso.prefix} <a href="/aviso-de-privacidad">{cb.aviso.link}</a>
+            {cb.aviso.prefix}{' '}
+            <a
+              href="/aviso-de-privacidad"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {cb.aviso.link}
+            </a>
             .
           </label>
         </div>
@@ -681,7 +688,11 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
             onChange={(e) => setField('consent_terms', e.currentTarget.checked)}
           />
           <label htmlFor={fid('consent-terms')}>
-            {cb.terms.prefix} <a href="/terminos">{cb.terms.link}</a>.
+            {cb.terms.prefix}{' '}
+            <a href="/terminos" target="_blank" rel="noopener noreferrer">
+              {cb.terms.link}
+            </a>
+            .
           </label>
         </div>
         {fieldError('consent_terms', 'checkbox-error')}

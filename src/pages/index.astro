@@ -98,7 +98,10 @@ const [before, after] = hero.headline.split(hero.highlight)
         <p class="sa-draft-note">{aviso.draft_note}</p>
         <p>
           {aviso.body}{' '}
-          <a href="/aviso-de-privacidad">{aviso.link_text}</a> {aviso.link_note}
+          <a href="/aviso-de-privacidad" target="_blank" rel="noopener noreferrer">
+            {aviso.link_text}
+          </a>{' '}
+          {aviso.link_note}
         </p>
       </div>
     </section>
