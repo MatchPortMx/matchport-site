@@ -326,6 +326,11 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
               )
             return (
               <div className="tipo-option" key={option.value}>
+                {/* aria-required on each radio is mandated by the review fold
+                    (FE m3). ARIA 1.2 technically puts aria-required on the
+                    radiogroup, not the radio role — suppressed here until the
+                    group-level pattern is ruled on. */}
+                {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: operator-mandated aria-required per review fold FE m3 */}
                 <input
                   type="radio"
                   name="role_hint"
