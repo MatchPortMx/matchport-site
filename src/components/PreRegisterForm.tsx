@@ -95,6 +95,10 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [validated, setValidated] = useState(false)
+  /** Set on the user's first interaction (focus/pointer) — gates the
+   *  Turnstile mount so nothing contacts challenges.cloudflare.com before
+   *  the user engages with the form (DPO: privacy-by-default). */
+  const [engaged, setEngaged] = useState(false)
   const statusRef = useRef<HTMLDivElement | null>(null)
   const renderedAtRef = useRef(Date.now())
   const turnstileTokenRef = useRef<string | undefined>(undefined)
@@ -232,7 +236,13 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
   const cb = form.checkboxes
 
   return (
-    <form className="form-island" noValidate onSubmit={handleSubmit}>
+    <form
+      className="form-island"
+      noValidate
+      onFocusCapture={() => setEngaged(true)}
+      onPointerDownCapture={() => setEngaged(true)}
+      onSubmit={handleSubmit}
+    >
       {/* honeypot — off-screen, hidden from AT, never announced */}
       <div className="hp-field" aria-hidden="true">
         <label htmlFor={fid('hp')}>{form.honeypot_label}</label>
@@ -690,22 +700,28 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
         <p className="checkbox-hint">{cb.marketing.hint}</p>
       </div>
 
-      {/* Turnstile — script + iframe come from challenges.cloudflare.com (CSP-allowed) */}
+      {/* Turnstile — script + iframe come from challenges.cloudflare.com (CSP-allowed).
+          Lazy-mounted: the widget only loads AFTER the user's first
+          interaction with the form; once mounted it stays mounted. The
+          no-sitekey "configuración pendiente" notice is static (no network)
+          and renders immediately in non-dev builds without a key. */}
       <div className="turnstile-wrap">
         <span className="turnstile-label">{form.turnstile.label}</span>
-        {siteKey !== undefined ? (
-          <Turnstile
-            siteKey={siteKey}
-            options={{ language: 'es', theme: 'light' }}
-            onSuccess={(token: string) => {
-              // PR-5 will submit this token with the payload; PR-2 stores it only.
-              turnstileTokenRef.current = token
-            }}
-          />
-        ) : (
+        {siteKey === undefined ? (
           <p className="turnstile-pending" role="note">
             {form.turnstile.pending}
           </p>
+        ) : (
+          engaged && (
+            <Turnstile
+              siteKey={siteKey}
+              options={{ language: 'es', theme: 'light' }}
+              onSuccess={(token: string) => {
+                // PR-5 will submit this token with the payload; PR-2 stores it only.
+                turnstileTokenRef.current = token
+              }}
+            />
+          )
         )}
       </div>
 
