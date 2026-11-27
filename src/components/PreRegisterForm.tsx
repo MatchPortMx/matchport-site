@@ -331,6 +331,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
                   name="role_hint"
                   id={`${fid('role')}-${option.value}`}
                   value={option.value}
+                  aria-required="true"
                   checked={values.role_hint === option.value}
                   onChange={() => setField('role_hint', option.value)}
                 />
@@ -377,6 +378,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
               type="text"
               id={fid('company')}
               autoComplete="organization"
+              aria-required={!isIndependiente}
               placeholder={form.company.placeholder}
               value={values.company_name}
               {...inputProps('company_name')}
@@ -412,6 +414,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
               type="text"
               id={fid('full-name')}
               autoComplete="name"
+              aria-required="true"
               placeholder={form.full_name.placeholder}
               value={values.full_name}
               {...inputProps('full_name')}
@@ -449,6 +452,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
             type="email"
             id={fid('email')}
             autoComplete="email"
+            aria-required="true"
             placeholder={form.email.placeholder}
             value={values.email}
             {...inputProps('email')}
@@ -486,6 +490,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
               type="tel"
               id={fid('phone')}
               autoComplete="tel-national"
+              aria-required="true"
               placeholder={form.phone.placeholder}
               value={values.phone}
               {...inputProps('phone')}
@@ -639,6 +644,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
           <input
             id={fid('consent-aviso')}
             type="checkbox"
+            aria-required="true"
             checked={values.consent_aviso}
             {...inputProps('consent_aviso')}
             onChange={(e) => setField('consent_aviso', e.currentTarget.checked)}
@@ -654,6 +660,7 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
           <input
             id={fid('consent-terms')}
             type="checkbox"
+            aria-required="true"
             checked={values.consent_terms}
             {...inputProps('consent_terms')}
             onChange={(e) => setField('consent_terms', e.currentTarget.checked)}
