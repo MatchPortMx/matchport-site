@@ -1,19 +1,30 @@
+import { getCollection } from 'astro:content'
 import type { APIRoute } from 'astro'
 
 /**
- * Prerendered sitemap — home + the two legal pages only (plan §6.2).
- * The legal pages are `noindex` while `status: draft`, but remain listed so
- * crawlers discover them; the draft banner + noindex meta prevent indexing
- * until counsel approves.
+ * Prerendered sitemap — home + the legal pages (plan §6.2).
+ *
+ * Legal pages are listed ONLY while their frontmatter `status: approved`:
+ * draft docs emit <meta name="robots" content="noindex">, and advertising a
+ * noindex URL in the sitemap is contradictory — so the gate and the noindex
+ * meta stay in sync (both key off the same frontmatter status).
+ *
+ * Paths carry trailing slashes to match the build's emitted URLs
+ * (/aviso-de-privacidad/, /terminos/).
  */
 
 export const prerender = true
 
 const SITE = 'https://www.matchport.com.mx'
-const PATHS = ['/', '/aviso-de-privacidad', '/terminos']
 
-export const GET: APIRoute = () => {
-  const urls = PATHS.map((path) => `  <url><loc>${SITE}${path}</loc></url>`)
+export const GET: APIRoute = async () => {
+  const legalDocs = await getCollection('legal')
+  const legalPaths = legalDocs
+    .filter((doc) => doc.data.status === 'approved')
+    .map((doc) => `/${doc.id}/`)
+  const urls = ['/', ...legalPaths].map(
+    (path) => `  <url><loc>${SITE}${path}</loc></url>`,
+  )
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.join('\n')}
