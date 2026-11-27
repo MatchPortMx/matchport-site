@@ -5,6 +5,7 @@
       "description": "Registra tu empresa y reserva tu lugar para el acceso anticipado a Matchport, la plataforma de forwarding del Puerto de Manzanillo."
     },
     "hero": {
+      "logo_alt": "Logotipo de Matchport",
       "eyebrow": "Lanzamiento 2026 · Puerto de Manzanillo",
       "headline": "La plataforma de forwarding del Puerto de Manzanillo",
       "highlight": "forwarding",

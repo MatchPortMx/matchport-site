@@ -32,6 +32,8 @@ export const landingCopySchema = z.object({
     description: z.string().min(1),
   }),
   hero: z.object({
+    /** Alt text for the header logo image. */
+    logo_alt: z.string().min(1),
     eyebrow: z.string().min(1),
     headline: z.string().min(1),
     /** Word inside the headline rendered in the brand's accent color. */
