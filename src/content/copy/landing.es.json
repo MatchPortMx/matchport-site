@@ -157,6 +157,7 @@
       "back_home": "Volver al inicio"
     },
     "footer": {
+      "nav_aria_label": "Legal",
       "razon_social": "[RAZÓN SOCIAL]",
       "domicilio": "[DOMICILIO]",
       "correo_privacidad": "[CORREO DE PRIVACIDAD]",

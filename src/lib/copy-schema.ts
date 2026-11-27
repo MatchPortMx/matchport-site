@@ -131,6 +131,8 @@ export const landingCopySchema = z.object({
     back_home: z.string().min(1),
   }),
   footer: z.object({
+    /** Accessible name for the footer legal-links nav. */
+    nav_aria_label: z.string().min(1),
     razon_social: z.string().min(1),
     domicilio: z.string().min(1),
     correo_privacidad: z.string().min(1),

@@ -14,7 +14,7 @@ const { copy } = Astro.props
     {copy.razon_social} · {copy.domicilio} · {copy.correo_privacidad} · {copy.correo_contacto} ·
     WhatsApp {copy.whatsapp}
   </p>
-  <nav class="site-footer-nav" aria-label="Legal">
+  <nav class="site-footer-nav" aria-label={copy.nav_aria_label}>
     <a href="/aviso-de-privacidad">{copy.links.aviso}</a>
     <a href="/terminos">{copy.links.terminos}</a>
   </nav>
