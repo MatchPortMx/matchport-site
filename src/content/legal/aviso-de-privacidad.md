@@ -7,8 +7,6 @@ status: draft
 
 # AVISO DE PRIVACIDAD INTEGRAL
 
-**Versión AP-INT-2026-11-v0.1 · Última actualización: [FECHA] · Vigente a partir de: [FECHA]**
-
 **[RAZÓN SOCIAL]** (en adelante "**Matchport**", "**nosotros**"), con domicilio en **[DOMICILIO]** y RFC **[RFC]**, es responsable del tratamiento de tus datos personales conforme a la **Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP)** y demás normativa aplicable. Este aviso explica qué datos recabamos, para qué, con quién los compartimos, cuánto los conservamos y cómo puedes ejercer tus derechos.
 
 ## 1. ¿A quién y a qué etapas aplica este aviso?

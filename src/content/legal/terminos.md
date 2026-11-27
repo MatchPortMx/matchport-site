@@ -7,8 +7,6 @@ status: draft
 
 # TÉRMINOS Y CONDICIONES DE USO DEL SITIO Y DEL PRE-REGISTRO
 
-**Versión TC-2026-11-v0.1 · Última actualización: [FECHA]**
-
 ## 1. Quiénes somos
 
 Este sitio **[DOMINIO]** es operado por **[RAZÓN SOCIAL]** ("Matchport"), con domicilio en **[DOMICILIO]**. Al usar el sitio y al pre-registrarte, aceptas estos Términos y el **[Aviso de Privacidad]([URL AVISO INTEGRAL])**. Si no estás de acuerdo, no uses el sitio.
