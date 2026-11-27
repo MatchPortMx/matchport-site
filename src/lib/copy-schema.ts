@@ -121,6 +121,10 @@ export const landingCopySchema = z.object({
   }),
   legal_ui: z.object({
     draft_banner: z.string().min(1),
+    /** Meta description template — {title} and {version} are substituted. */
+    meta_description: z.string().min(1),
+    /** Draft clause appended to the meta description while status is draft. */
+    meta_draft_note: z.string().min(1),
     version_label: z.string().min(1),
     back_home: z.string().min(1),
   }),

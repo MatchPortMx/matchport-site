@@ -13,11 +13,15 @@ if (!landing) throw new Error('Content entry copy/landing.es is missing')
 const { Content } = await render(doc)
 const { title, version, status } = doc.data
 const ui = landing.data.legal_ui
+
+const metaDescription = `${ui.meta_description
+  .replace('{title}', title)
+  .replace('{version}', version)}${status === 'draft' ? ` ${ui.meta_draft_note}` : ''}.`
 ---
 
 <Base
   title={`${title} — Matchport`}
-  description={`${title} de Matchport, versión ${version} (borrador, pendiente de validación legal).`}
+  description={metaDescription}
   noindex={status === 'draft'}
 >
   <main class="legal-page">

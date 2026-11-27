@@ -150,6 +150,8 @@
     },
     "legal_ui": {
       "draft_banner": "Borrador — pendiente de validación legal",
+      "meta_description": "{title} de Matchport, versión {version}",
+      "meta_draft_note": "(borrador, pendiente de validación legal)",
       "version_label": "Versión",
       "back_home": "Volver al inicio"
     },
