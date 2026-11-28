@@ -16,7 +16,10 @@ const ui = landing.data.legal_ui
 
 const metaDescription = `${ui.meta_description
   .replace('{title}', title)
-  .replace('{version}', version)}${status === 'draft' ? ` ${ui.meta_draft_note}` : ''}.`
+  .replace(
+    '{version}',
+    version,
+  )}${status === 'draft' ? ` ${ui.meta_draft_note}` : ''}.`
 ---
 
 <Base
