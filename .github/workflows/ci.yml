@@ -2,7 +2,7 @@
 #
 # Jobs (display order only — they run in PARALLEL as independent jobs, this
 # is not a dependency chain):
-#   gitleaks → lint → typecheck → unit → audit → lighthouse → a11y → preview
+#   gitleaks → lint → typecheck → unit → audit → lighthouse → a11y → e2e → legal-gate → preview
 # gitleaks is fail-fast BY PLACEMENT: listed first, its full-history scan
 # starts right after checkout, and a leak aborts the run there (plan §2;
 # 🔐L4 full-history scan in git mode; ⚙️H1 MIT CLI, not the org-licensed
@@ -31,6 +31,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ["**"]
   pull_request:
 
 permissions:
@@ -154,17 +155,20 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Blocking (plan ⚙️L2): high/critical advisories in PRODUCTION deps fail
-      # the pipeline. Moderate findings are reported, not blocking.
-      - name: npm audit --omit=dev --audit-level=high (blocking)
-        run: npm audit --omit=dev --audit-level=high
-      # Report-only (plan 🔐M7): the same audit-level over ALL dependencies,
-      # build toolchain included. Dev deps never ship to production, so a
-      # dev-only high advisory must not block the pipeline — but it must be
-      # visible here and in the Dependabot security queue, not silently green.
-      - name: npm audit --audit-level=high (report-only, all deps)
-        run: npm audit --audit-level=high
-        continue-on-error: true
+      - name: Full-tree audit (including dev dependencies; advisory findings are report-only)
+        run: |
+          report="$RUNNER_TEMP/npm-audit-full.json"
+          npm audit --audit-level=high --json > "$report" || test "$?" -eq 1
+          cat "$report"
+          node scripts/audit-gate.mjs --report < "$report"
+      - name: audit.dev_dependencies_scanned (hermetic efficacy probe)
+        run: node --test scripts/audit-probe.test.mjs
+      - name: Production audit (high and critical findings block)
+        run: |
+          report="$RUNNER_TEMP/npm-audit-production.json"
+          npm audit --omit=dev --audit-level=high --json > "$report" || test "$?" -eq 1
+          cat "$report"
+          node scripts/audit-gate.mjs < "$report"
 
   lighthouse:
     runs-on: ubuntu-latest
@@ -179,10 +183,11 @@ jobs:
       # Browser pinned (review fold ⚙️L3): the a11y job pins Chromium through
       # the lockfile-controlled Playwright — the lighthouse job must not lean
       # on the runner's ambient, unpinned Chrome. `npx playwright install
-      # chromium` (no --with-deps: the ubuntu-latest image already carries the
-      # shared libraries; revisit if a run proves otherwise) downloads the
-      # revision the lockfile-pinned @playwright/test 1.65.1 maps to.
-      - run: npx playwright install chromium
+      # --with-deps chromium` (review fold ⚙️L1: ONE convention across the
+      # e2e/a11y/lighthouse jobs — the shared libraries come from the same
+      # lockfile-pinned source as the browser) downloads the revision the
+      # lockfile-pinned @playwright/test 1.65.1 maps to.
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
       # Resolve the Playwright-installed chromium binary (~/.cache/ms-playwright)
       # dynamically via @playwright/test's own executablePath() and assert it
@@ -218,7 +223,108 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # axe-core scans the locally served build (plan §6.1: zero
       # serious/critical violations on every public page).
-      - run: npx playwright test
+      - run: npx playwright test --project=chromium
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Write local fixtures (no live credentials)
+        run: |
+          umask 077
+          cat > .dev.vars <<'FIXTURES'
+          ENVIRONMENT=development
+          NEON_DATABASE_URL_RW=postgres://landing_rw:landing_rw-local-test@127.0.0.1:5432/postgres
+          RESEND_MODE=capture
+          RESEND_FROM=sender@example.test
+          RESEND_REPLY_TO=reply@example.test
+          PUBLIC_SITE_URL=http://localhost:8787
+          PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA
+          TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+          TURNSTILE_EXPECTED_HOSTNAMES=localhost,127.0.0.1
+          TURNSTILE_EXPECTED_ACTION=pre-register
+          EMAIL_HASH_SALT=fixture-only-consent-salt
+          CAPTURE_SINK_BRIDGE_URL=http://127.0.0.1:8789/
+          FIXTURES
+      - run: npm run build
+        env:
+          # Vite needs this at build time, in addition to the Worker binding.
+          PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      - run: node scripts/db-test-roles.mjs && npx drizzle-kit migrate
+      - run: npx playwright install --with-deps chromium
+      # Playwright starts Wrangler dev and the loopback capture sink, waits
+      # for both health checks, and stops them even on a test failure.
+      - run: npx playwright test --project=e2e --project=abuse
+      # Review fold ⚙️M2 (e2e diagnostics): a red run used to leave nothing
+      # to debug. playwright.config.ts retains traces (retain-on-failure)
+      # and screenshots (only-on-failure) in test-results/ and writes the
+      # HTML report to playwright-report/; this step uploads both on every
+      # run. Fixture files (.dev.vars, mail captures) live outside these
+      # two directories and never enter the artifact.
+      - name: Upload Playwright failure artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-e2e
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+      # Review fold ⚙️L3: the specs remove their wrangler state dirs and the
+      # prod-guard config in finally blocks, but a hard crash (timeout,
+      # SIGKILL) can leave them behind — this step is the backstop. rm -rf
+      # handles files and directories alike; unmatched globs are silent
+      # no-ops under -f.
+      - name: Remove local fixtures and mail captures
+        if: always()
+        run: >-
+          rm -rf .dev.vars dist/server/.dev.vars .wrangler/capture-sink.jsonl
+          .wrangler/e2e-state-* .wrangler/prod-guard-*
+          dist/server/wrangler.pr8-guard.json
+
+  legal-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Hermetic version-floor probe (round-1 fold 🏛️L1), mirroring the audit
+      # job's efficacy probe: importing scripts/legal-gate.mjs must not run
+      # the gate, and the version clause is pinned — approved + internal
+      # (-INT-) or pre-release (v0./0. major) BLOCKS; approved +
+      # AP-2026-12-v1.0 passes. Runs on PRs and main alike (the repo's own
+      # documents are still drafts, so their end-to-end path cannot cover
+      # the approved floor).
+      - name: legal-gate version floor (hermetic unit probe)
+        run: node --test scripts/legal-gate.test.mjs
+      # PRs report draft status without blocking development. Approval becomes
+      # enforcing on main and release tags, before launch.
+      - if: github.event_name == 'pull_request'
+        run: node scripts/legal-gate.mjs --report
+      - if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+        run: node scripts/legal-gate.mjs
 
   # PR preview deploy — branch-isolated Cloudflare Preview reading the
   # `previews` block of wrangler.jsonc (preview Neon branch, RESEND_MODE=capture,
@@ -238,6 +344,7 @@ jobs:
   # checks the secrets for emptiness ONLY and exports has_cf; every later step
   # gates on it, and ONLY the wrangler step gets a step-level env: mapping.
   preview:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -284,8 +391,7 @@ jobs:
       # Gate (review fold ⚙️M2): accept 200 OR a 301/302/303/307/308 redirect —
       # once preview-scoped Cloudflare Access exists (plan B2/🔐R2-N6) a bare
       # curl gets a 302 challenge, which proves the preview is up AND
-      # protected. PR-8 upgrades this to an Access service-token
-      # authenticated gate (CONTRIBUTING.md).
+      # protected. The approved local PR-8 loop does not change this gate.
       - name: Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1)
         if: steps.cfg.outputs.has_cf == 'true'
         env:

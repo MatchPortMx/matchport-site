@@ -4,6 +4,7 @@ type Settings = Pick<
   WorkerEnv,
   | 'ENVIRONMENT'
   | 'RESEND_MODE'
+  | 'CAPTURE_SINK_BRIDGE_URL'
   | 'PUBLIC_TURNSTILE_SITE_KEY'
   | 'TURNSTILE_SECRET_KEY'
 >
@@ -15,6 +16,7 @@ export function productionBindingsSafe(settings: Settings): boolean {
   // (pass/fail/duplicate) are covered by these prefixes.
   return (
     settings.RESEND_MODE === 'live' &&
+    settings.CAPTURE_SINK_BRIDGE_URL === undefined &&
     !!siteKey &&
     !!secretKey &&
     !/^[123]x/i.test(siteKey) &&

@@ -16,5 +16,9 @@
   Referrer-Policy: no-referrer
 /confirmado
   Referrer-Policy: no-referrer
+/confirmado/
+  Referrer-Policy: no-referrer
 /enlace-no-valido
+  Referrer-Policy: no-referrer
+/enlace-no-valido/
   Referrer-Policy: no-referrer
