@@ -128,7 +128,8 @@ export const ALL: APIRoute = async ({ request, locals, site, url }) => {
     if (issue) {
       ctx.waitUntil(
         (async () => {
-          const entry = await getEntry('email', 'confirm.es')
+          // Astro's glob loader generates `confirmes` from `confirm.es.md`.
+          const entry = await getEntry('email', 'confirmes')
           if (!entry?.body || !entry.rendered?.html)
             throw new Error('Missing confirmation template')
           await sendConfirmationEmail(

@@ -7,6 +7,22 @@ export type ExecuteQuery = (
 ) => Promise<Record<string, unknown>[]>
 
 export function connectPreRegistrationDb(url: string): ExecuteQuery {
+  const host = new URL(url).hostname.toLowerCase()
+  // Local Postgres has no Neon HTTP SQL proxy. Use pg over TCP only for
+  // loopback DSNs; all non-local DSNs keep the Neon HTTP path and the same CTE.
+  if (host === 'localhost' || host === '127.0.0.1') {
+    return async (statement, params) => {
+      const { Client } = await import('pg')
+      const client = new Client({ connectionString: url })
+      try {
+        await client.connect()
+        return (await client.query<Record<string, unknown>>(statement, params))
+          .rows
+      } finally {
+        await client.end()
+      }
+    }
+  }
   return neon(url).query
 }
 

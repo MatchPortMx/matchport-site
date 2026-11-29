@@ -17,7 +17,9 @@ import { roleClient, seedLead, superClient } from './fixtures'
 vi.mock('../../src/lib/db', { spy: true })
 vi.mock('astro:content', () => ({
   getEntry: async (collection: string, id: string) => {
-    const { version, subject, body } = markdownEntry(collection, id)
+    if (collection === 'email' && id !== 'confirmes') return undefined
+    const file = collection === 'email' ? 'confirm.es' : id
+    const { version, subject, body } = markdownEntry(collection, file)
     // The Worker receives HTML pre-rendered by the Astro glob loader.
     return {
       data: { version, subject },
@@ -256,21 +258,72 @@ it('turnstile.hostname_allowlist_includes_preview', async () => {
   expect(body.get('response')).toBe('synthetic-token')
   expect(body.get('remoteip')).toBe(ip)
   expect(body.get('idempotency_key')).toMatch(/^[\da-f-]{36}$/)
+
+  const otherHost = { ...sendStatus, hostname: 'example.com' }
+  for (const flagged of [false, true]) {
+    siteverify.mockResolvedValueOnce(
+      Response.json({
+        ...otherHost,
+        metadata: { result_with_testing_key: flagged },
+      }),
+    )
+    expect(
+      await verifyTurnstile(
+        turnstileSettings,
+        new Set([host]),
+        'synthetic-token',
+        ip,
+        siteverify,
+      ),
+    ).toBe(flagged)
+  }
 })
 
 it('turnstile.action_mismatch_rejected', async () => {
-  siteverify.mockResolvedValueOnce(
-    Response.json({ ...sendStatus, action: 'other' }),
-  )
-  expect(
-    await verifyTurnstile(
+  for (const flagged of [false, true]) {
+    siteverify.mockResolvedValueOnce(
+      Response.json({
+        ...sendStatus,
+        action: 'other',
+        ...(flagged && { metadata: { result_with_testing_key: true } }),
+      }),
+    )
+    expect(
+      await verifyTurnstile(
+        turnstileSettings,
+        new Set([host]),
+        'synthetic-token',
+        ip,
+        siteverify,
+      ),
+    ).toBe(flagged)
+  }
+})
+
+it('turnstile.testing_key_flag_bypasses_hostname_and_action', async () => {
+  const verify = () =>
+    verifyTurnstile(
       turnstileSettings,
       new Set([host]),
       'synthetic-token',
       ip,
       siteverify,
-    ),
-  ).toBe(false)
+    )
+  const testing = {
+    success: true,
+    hostname: 'example.com',
+    metadata: { result_with_testing_key: true },
+  }
+  siteverify.mockResolvedValueOnce(Response.json(testing))
+  expect(await verify()).toBe(true)
+  siteverify.mockResolvedValueOnce(
+    Response.json({ ...testing, success: false }),
+  )
+  expect(await verify()).toBe(false)
+  siteverify.mockResolvedValueOnce(
+    Response.json({ ...testing, 'error-codes': ['timeout-or-duplicate'] }),
+  )
+  expect(await verify()).toBe(false)
 })
 
 it('prereg.oversized_body_rejected_400', async () => {

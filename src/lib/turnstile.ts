@@ -41,6 +41,7 @@ export async function verifyTurnstile(
     success?: unknown
     hostname?: unknown
     action?: unknown
+    metadata?: { result_with_testing_key?: unknown }
     'error-codes'?: unknown
   } | null = await response.json()
   return (
@@ -49,8 +50,11 @@ export async function verifyTurnstile(
       Array.isArray(result['error-codes']) &&
       result['error-codes'].includes('timeout-or-duplicate')
     ) &&
-    typeof result.hostname === 'string' &&
-    hosts.has(result.hostname.toLowerCase()) &&
-    result.action === settings.TURNSTILE_EXPECTED_ACTION
+    // Siteverify returns a fixed hostname and no action for testing keys.
+    // guards.ts fails closed in production with any documented testing key.
+    (result.metadata?.result_with_testing_key === true ||
+      (typeof result.hostname === 'string' &&
+        hosts.has(result.hostname.toLowerCase()) &&
+        result.action === settings.TURNSTILE_EXPECTED_ACTION))
   )
 }
