@@ -98,6 +98,22 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Ephemeral Postgres for the tests/db suite (PR-4 / plan §8). The db
+    # tests SKIP themselves (green) when DATABASE_URL is unset — a bare
+    # local `npx vitest run` stays green — but CI always provides the
+    # service, so the suite always runs here.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -105,7 +121,28 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx vitest run
+      # ORDERING (same invariant as tests/db/global-setup.ts and
+      # docs/migrations.md): the three LOGIN roles must exist BEFORE
+      # drizzle-kit migrate applies drizzle/0001_app_read_access.sql — its
+      # GRANT … TO landing_rw/landing_cron/app_ro and ALTER DEFAULT
+      # PRIVILEGES … FROM … app_ro, landing_cron fail with
+      # `role "landing_rw" does not exist` when they are missing, and
+      # drizzle-kit applies the whole batch in one transaction (the run
+      # rolls back, 0000 included). scripts/db-test-roles.mjs creates them
+      # idempotently — local throwaway fixtures only; production roles come
+      # from the Neon console BEFORE 0001 is applied (docs/migrations.md).
+      - name: Create test roles (must precede drizzle-kit migrate)
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: node scripts/db-test-roles.mjs
+      - name: drizzle-kit migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: npx drizzle-kit migrate
+      - name: vitest run
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: npx vitest run
 
   audit:
     runs-on: ubuntu-latest
