@@ -1,26 +1,36 @@
-import { Turnstile } from '@marsidev/react-turnstile'
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import type { FormEvent } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { LandingCopy } from '../lib/copy-schema'
 import { preRegisterSchema, type RoleHint } from '../lib/schema'
 
 /**
- * Pre-registration form island (plan §7 PR-2).
+ * Pre-registration form island (plan §7 PR-2, wired to the endpoint in §8 PR-5).
  *
  * - Field set per the OPERATOR-LOCKED bridge contract (§5 / D8) — no RFC, no
  *   bank data, no cards, no documents.
  * - Client-side validation mirrors the shared zod schema (src/lib/schema.ts);
  *   PR-5 re-uses the same module server-side and composes the Turnstile token.
- * - PR-2 has NO network submit: the button runs validation only and shows a
- *   neutral "envío disponible próximamente" state (no fetch anywhere).
- * - Honeypot + hidden form_rendered_at are rendered and validated, ready for
- *   the server-side abuse checks (PR-5).
+ * - PR-5 wiring: submit POSTs JSON to /api/pre-register with the server zod
+ *   field names (+ turnstileToken). A 200 replaces the form with the generic
+ *   success block — the ONLY success shape (the UI never distinguishes
+ *   new/duplicate/confirmed: enumeration-safe). 400 validation re-highlights
+ *   fields via the client-side mirror (the server gives no field detail by
+ *   design); 400 captcha / 429 rate_limited / 405 / 500 / network failure
+ *   re-enable the form with an inline message (§6.1: aria-live="polite",
+ *   aria-describedby). Tokens are single-use: any error response resets the
+ *   Turnstile widget.
+ * - Honeypot + hidden form_rendered_at are rendered and validated for the
+ *   server-side abuse checks (honeypot + time-trap run in the route).
  *
  * All visible copy comes from landing.es.json via props — no hardcoded text.
  */
 
 /** Cloudflare's documented always-pass test sitekey (developers.cloudflare.com/turnstile/troubleshooting/testing). */
 const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA'
+
+/** Matches TURNSTILE_EXPECTED_ACTION the server compares in siteverify (§8 PR-5 step 7 / 🔐M9). */
+const TURNSTILE_ACTION = 'pre-register'
 
 const CARRIER_ROLES: RoleHint[] = [
   'transportista_empresa',
@@ -94,19 +104,30 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
 
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES)
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [validated, setValidated] = useState(false)
+  /** idle → submitting → success; error responses always return to idle. */
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success'>(
+    'idle',
+  )
+  /** Inline form-level message (turnstile pending / captcha / rate limit / server). */
+  const [notice, setNotice] = useState<string | null>(null)
   /** Set on the user's first interaction (focus/pointer) — gates the
    *  Turnstile mount so nothing contacts challenges.cloudflare.com before
    *  the user engages with the form (DPO: privacy-by-default). */
   const [engaged, setEngaged] = useState(false)
   const statusRef = useRef<HTMLDivElement | null>(null)
+  const noticeRef = useRef<HTMLDivElement | null>(null)
   const renderedAtRef = useRef(Date.now())
   const turnstileTokenRef = useRef<string | undefined>(undefined)
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined)
   const siteKey = resolveTurnstileSiteKey()
 
   useEffect(() => {
-    if (validated) statusRef.current?.focus()
-  }, [validated])
+    if (status === 'success') statusRef.current?.focus()
+  }, [status])
+  useEffect(() => {
+    // Focusing the notice keeps keyboard/SR context after the submit round-trip.
+    if (notice !== null) noticeRef.current?.focus()
+  }, [notice])
 
   function setField<K extends keyof FormValues>(key: K, value: FormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -189,27 +210,91 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  /** Map zod issues onto field messages and focus the first invalid field
+   *  (§6.1: aria-describedby + polite live regions). Returns whether the
+   *  payload failed validation. The server never echoes field detail by
+   *  design, so 400 "validation" responses re-run THIS mirror. */
+  function highlightErrors(payload: Record<string, unknown>): boolean {
+    const result = preRegisterSchema.safeParse(payload)
+    if (result.success) return false
+    const nextErrors: FieldErrors = {}
+    for (const issue of result.error.issues) {
+      const key = issue.path[0]
+      if (typeof key === 'string' && nextErrors[key] === undefined) {
+        nextErrors[key] = messageFor(key)
+      }
+    }
+    setErrors(nextErrors)
+    const first = FIELD_ORDER.find((field) => nextErrors[field] !== undefined)
+    if (first !== undefined) {
+      document.getElementById(fieldInputId(first))?.focus()
+    }
+    return true
+  }
+
+  /** Turnstile tokens are single-use: after any error response the widget
+   *  must re-issue one before the next submit. */
+  function resetTurnstile() {
+    turnstileTokenRef.current = undefined
+    turnstileRef.current?.reset()
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const result = preRegisterSchema.safeParse(buildPayload())
-    if (!result.success) {
-      const nextErrors: FieldErrors = {}
-      for (const issue of result.error.issues) {
-        const key = issue.path[0]
-        if (typeof key === 'string' && nextErrors[key] === undefined) {
-          nextErrors[key] = messageFor(key)
-        }
-      }
-      setErrors(nextErrors)
-      setValidated(false)
-      const first = FIELD_ORDER.find((field) => nextErrors[field] !== undefined)
-      if (first !== undefined) {
-        document.getElementById(fieldInputId(first))?.focus()
-      }
+    // Double-submit is impossible: only an idle form can start a request.
+    if (status !== 'idle') return
+    setNotice(null)
+    const payload = buildPayload()
+    if (highlightErrors(payload)) return
+    setErrors({})
+    const token = turnstileTokenRef.current
+    if (token === undefined) {
+      // Block the network round-trip until the widget has issued a token.
+      setNotice(messages.turnstile_required)
       return
     }
-    setErrors({})
-    setValidated(true)
+    setStatus('submitting')
+    let response: Response
+    try {
+      response = await fetch('/api/pre-register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...payload, turnstileToken: token }),
+      })
+    } catch {
+      resetTurnstile()
+      setStatus('idle')
+      setNotice(messages.server_error)
+      return
+    }
+    if (response.status === 200) {
+      // 200 is the ONLY success shape: the generic block replaces the form
+      // and never distinguishes new/duplicate/confirmed (enumeration-safe).
+      setStatus('success')
+      return
+    }
+    let error: string | null = null
+    try {
+      error = ((await response.json()) as { error?: string }).error ?? null
+    } catch {
+      // Non-JSON body — handled by the generic server message below.
+    }
+    resetTurnstile()
+    setStatus('idle')
+    if (response.status === 400 && error === 'validation') {
+      if (!highlightErrors(payload)) setNotice(messages.server_error)
+      return
+    }
+    if (response.status === 400 && error === 'captcha') {
+      setNotice(messages.captcha_failed)
+      return
+    }
+    if (response.status === 429 && error === 'rate_limited') {
+      setNotice(messages.rate_limited)
+      return
+    }
+    // 405 / 500 / unexpected status or shape.
+    setNotice(messages.server_error)
   }
 
   function inputProps(field: string) {
@@ -235,10 +320,28 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
 
   const cb = form.checkboxes
 
+  // 200 received: the generic success block replaces the form entirely —
+  // the ONLY success shape the UI can render (enumeration-safe).
+  if (status === 'success') {
+    return (
+      <div
+        className="form-status"
+        role="status"
+        aria-live="polite"
+        tabIndex={-1}
+        ref={statusRef}
+      >
+        <p className="form-status-title">{form.success.title}</p>
+        <p className="form-status-body">{form.success.body}</p>
+      </div>
+    )
+  }
+
   return (
     <form
       className="form-island"
       noValidate
+      aria-busy={status === 'submitting'}
       onFocusCapture={() => setEngaged(true)}
       onPointerDownCapture={() => setEngaged(true)}
       onSubmit={handleSubmit}
@@ -725,18 +828,34 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
         ) : (
           engaged && (
             <Turnstile
+              ref={turnstileRef}
               siteKey={siteKey}
-              options={{ language: 'es', theme: 'light' }}
+              options={{
+                // Must match TURNSTILE_EXPECTED_ACTION checked server-side
+                // in siteverify (§8 PR-5 step 7 / 🔐M9).
+                action: TURNSTILE_ACTION,
+                language: 'es',
+                theme: 'light',
+              }}
               onSuccess={(token: string) => {
-                // PR-5 will submit this token with the payload; PR-2 stores it only.
                 turnstileTokenRef.current = token
+              }}
+              onExpire={() => {
+                // An expired token is stale: block submit until the widget
+                // re-issues one (auto-refresh runs on expiry).
+                turnstileTokenRef.current = undefined
               }}
             />
           )
         )}
       </div>
 
-      <button type="submit" className="btn-submit">
+      <button
+        type="submit"
+        className="btn-submit"
+        disabled={status !== 'idle'}
+        aria-describedby={notice !== null ? fid('notice') : undefined}
+      >
         <svg
           width="18"
           height="18"
@@ -753,18 +872,18 @@ export default function PreRegisterForm({ copy }: { copy: LandingCopy }) {
         {form.submit}
       </button>
 
-      {/* PR-2: validation-only submit — neutral state, NO fetch */}
-      {validated && (
+      {/* form-level message — polite live region, tied to the submit button
+          via aria-describedby (§6.1). Field errors stay tied per-field. */}
+      {notice !== null && (
         <div
-          className="form-status"
+          className="form-notice"
+          id={fid('notice')}
           role="status"
+          aria-live="polite"
           tabIndex={-1}
-          ref={statusRef}
+          ref={noticeRef}
         >
-          <p className="form-status-title">
-            {messages.submit_unavailable_title}
-          </p>
-          <p className="form-status-body">{messages.submit_unavailable_body}</p>
+          {notice}
         </div>
       )}
     </form>

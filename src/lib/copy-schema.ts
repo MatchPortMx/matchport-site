@@ -53,6 +53,12 @@ export const landingCopySchema = z.object({
     title: z.string().min(1),
     subtitle: z.string().min(1),
     submit: z.string().min(1),
+    /** Success block that replaces the form after a 200 response. */
+    success: z.object({
+      /** Generic for new/duplicate/confirmed — never distinguishes (enumeration-safe). */
+      title: z.string().min(1),
+      body: z.string().min(1),
+    }),
     /** Suffix appended to labels of optional fields. */
     optional: z.string().min(1),
     /** Label for the hidden honeypot field (aria-hidden, off-screen). */
@@ -117,6 +123,8 @@ export const landingCopySchema = z.object({
     consent_required: z.string().min(1),
     success: z.string().min(1),
     captcha_failed: z.string().min(1),
+    /** Submit blocked because the Turnstile token has not been issued yet. */
+    turnstile_required: z.string().min(1),
     rate_limited: z.string().min(1),
     server_error: z.string().min(1),
     link_invalid: z.string().min(1),
