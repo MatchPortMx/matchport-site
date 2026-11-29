@@ -1,6 +1,18 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  resolve: {
+    // `cloudflare:workers` is a virtual module supplied by the
+    // @cloudflare/vite-plugin worker build (and by workerd in production) —
+    // vitest runs under node, so alias it to a mutable in-memory stub the
+    // endpoint tests install their mock bindings into.
+    alias: {
+      'cloudflare:workers': new URL(
+        './tests/stubs/cloudflare-workers.ts',
+        import.meta.url,
+      ).pathname,
+    },
+  },
   test: {
     // Vitest owns *.test.ts (the `ci / unit` job); Playwright owns *.spec.ts
     // (the `ci / a11y` job — see playwright.config.ts). Without this include
