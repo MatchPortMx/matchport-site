@@ -1,3 +1,4 @@
+import './pre-register-csp'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import type { FormEvent } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
