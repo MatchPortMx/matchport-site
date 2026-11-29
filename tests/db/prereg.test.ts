@@ -542,7 +542,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(capturedConfirmationEmails).toHaveLength(1)
       const message = capturedConfirmationEmails[0]
       expect(message.to).toBe(email)
-      expect(message.subject).toBe('Confirma tu correo — MatchPort')
+      expect(message.subject).toBe('Confirma tu correo — Matchport')
       expect(message.html).toContain('&lt;Prueba&gt; &amp; A')
       expect(message.html).not.toContain('<Prueba>')
       expect(message.text).toContain('<Prueba> & A')

@@ -1,0 +1,55 @@
+/*
+ * Result pages of the confirmation flow (/confirmado, /enlace-no-valido,
+ * PR-6) — a centered card on the navy background, built on the same theme
+ * tokens as the landing (src/styles/theme.css).
+ */
+
+.confirm-page {
+  background: var(--navy);
+  color: var(--white);
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  place-items: center;
+}
+
+.confirm-card {
+  background: var(--navy-mid);
+  border: 1px solid var(--navy-card);
+  border-radius: 16px;
+  max-width: 460px;
+  padding: 40px 32px;
+  text-align: center;
+}
+
+.confirm-card h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 12px;
+}
+
+.confirm-card p {
+  color: var(--gray);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin: 0 0 28px;
+}
+
+.confirm-back {
+  color: var(--blue-light);
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.confirm-back:hover {
+  text-decoration: underline;
+}
+
+.confirm-back:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--blue-light);
+  outline-offset: 3px;
+}

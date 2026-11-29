@@ -22,7 +22,8 @@ type ConfirmationMessage = ConfirmationTemplate & {
 
 export const capturedConfirmationEmails: ConfirmationMessage[] = []
 const captureLimit = 50
-const placeholder = /MATCHPORT_FULL_NAME|MATCHPORT_CONFIRM_URL/g
+const placeholder =
+  /MATCHPORT_FULL_NAME|MATCHPORT_CONFIRM_URL|MATCHPORT_AVISO_URL/g
 
 function stripNewlines(value: string): string {
   return value.replace(/[\r\n]/g, '')
@@ -55,9 +56,17 @@ export async function sendConfirmationEmail(
   if (link.protocol !== 'https:' && link.protocol !== 'http:')
     throw new Error('Invalid confirmation origin')
   link.searchParams.set('token', token)
+  // L-3: the Aviso de Privacidad footer link is interpolated from the SAME
+  // validated PUBLIC_SITE_URL origin (never a hardcoded production URL) —
+  // preview/local sends point at their own host.
+  const avisoLink = new URL('/aviso-de-privacidad', link)
   const name = stripNewlines(recipient.fullName)
   const interpolate = (field: string) =>
-    field === 'MATCHPORT_FULL_NAME' ? name : link.href
+    field === 'MATCHPORT_FULL_NAME'
+      ? name
+      : field === 'MATCHPORT_AVISO_URL'
+        ? avisoLink.href
+        : link.href
   const message: ConfirmationMessage = {
     from: stripNewlines(settings.RESEND_FROM),
     to: stripNewlines(recipient.email),
@@ -66,8 +75,9 @@ export async function sendConfirmationEmail(
     text: template.text.replace(placeholder, interpolate),
     html: template.html.replace(placeholder, (field) => {
       const value = escapeHtml(interpolate(field))
-      // The Markdown template places the URL marker in a text node.
-      return field === 'MATCHPORT_CONFIRM_URL'
+      // The Markdown template places the URL markers in a text node.
+      return field === 'MATCHPORT_CONFIRM_URL' ||
+        field === 'MATCHPORT_AVISO_URL'
         ? `<a href="${value}">${value}</a>`
         : value
     }),
