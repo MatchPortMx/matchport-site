@@ -247,10 +247,12 @@ describe('src/lib/email.ts confirmation contract', () => {
       new URL('../../src/content/email/confirm.es.md', import.meta.url),
       'utf8',
     )
-    const [, , body] = source.split(/^---\r?$/m)
+    const [, frontmatter, body] = source.split(/^---\r?$/m)
     const text = body.trim()
     return {
-      subject: 'Confirma tu correo — MatchPort',
+      // The subject comes from the file's frontmatter (L-1: brand case),
+      // so this template can never silently diverge from the content pack.
+      subject: /^subject: (.+)$/m.exec(frontmatter)?.[1] ?? '',
       text,
       html: `<p>${text}</p>`,
     }
@@ -267,6 +269,19 @@ describe('src/lib/email.ts confirmation contract', () => {
     expect(message?.text).toContain(`Confirmar mi correo: ${link}`)
     expect(message?.html).toContain(`href="${link}"`)
     expect(message?.text).toContain(TOKEN)
+  })
+
+  it('email.aviso_link_uses_site_url', async () => {
+    // L-3 (legal round 1): the Aviso de Privacidad footer link must be one
+    // click away and interpolated by the renderer from PUBLIC_SITE_URL —
+    // the SAME mechanism as the confirm link — so preview/local sends point
+    // at their own host, never a hardcoded production URL.
+    await sendConfirmationEmail(settings, template(), recipient, TOKEN)
+    const message = capturedConfirmationEmails.at(-1)
+    const aviso = `${settings.PUBLIC_SITE_URL}/aviso-de-privacidad`
+    expect(new URL(aviso).origin).toBe(settings.PUBLIC_SITE_URL)
+    expect(message?.text).toContain(`Aviso de Privacidad: ${aviso}`)
+    expect(message?.html).toContain(`href="${aviso}"`)
   })
 
   it('email.html_escapes_user_supplied_name', async () => {

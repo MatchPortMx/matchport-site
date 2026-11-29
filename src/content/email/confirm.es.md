@@ -3,7 +3,7 @@
 title: Confirma tu correo
 version: EMAIL-2026-11-v0.1
 status: draft
-subject: Confirma tu correo — MatchPort
+subject: Confirma tu correo — Matchport
 ---
 
 Hola MATCHPORT_FULL_NAME:
@@ -19,10 +19,11 @@ pre-registrarte de nuevo en el sitio de Matchport.
 Te avisaremos antes del lanzamiento. El pre-registro no es una cuenta ni
 genera ningún cargo.
 
-Si tú no solicitaste esto, ignora este correo; no haremos nada con tu dirección.
+Si tú no solicitaste esto, ignora este correo: sin tu confirmación, el
+pre-registro no se completa y se elimina automáticamente.
 
 — Equipo Matchport
 
-[RAZÓN SOCIAL] · [DOMICILIO]
+[RAZÓN SOCIAL] · [DOMICILIO] · Aviso de Privacidad: MATCHPORT_AVISO_URL
 
-¿Dudas? contacto@matchport.mx
+¿Dudas? [CORREO DE CONTACTO]
