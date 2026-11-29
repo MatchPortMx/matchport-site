@@ -2,7 +2,7 @@ import type { WorkerEnv } from './worker-env'
 
 type Settings = Pick<
   WorkerEnv,
-  'TURNSTILE_SECRET_KEY' | 'TURNSTILE_EXPECTED_ACTION'
+  'ENVIRONMENT' | 'TURNSTILE_SECRET_KEY' | 'TURNSTILE_EXPECTED_ACTION'
 >
 
 export function expectedHostnames(value: string): Set<string> {
@@ -44,15 +44,28 @@ export async function verifyTurnstile(
     metadata?: { result_with_testing_key?: unknown }
     'error-codes'?: unknown
   } | null = await response.json()
+  const testingKeyResult = result?.metadata?.result_with_testing_key === true
+  if (testingKeyResult && settings.ENVIRONMENT === 'production') {
+    // F-L1 (Security Architect round-1): refuse the testing-key bypass
+    // HERE, inside the lib — the flag proves a documented Turnstile test
+    // secret signed this result, so it must never verify in a
+    // production-shaped env. Prod-safety no longer depends on the route
+    // calling requestBindingsSafe before verifyTurnstile: a future route
+    // invoking this function alone cannot re-open a prod bypass. Fail
+    // closed even when hostname/action would happen to match.
+    return false
+  }
   return (
     result?.success === true &&
     !(
       Array.isArray(result['error-codes']) &&
       result['error-codes'].includes('timeout-or-duplicate')
     ) &&
-    // Siteverify returns a fixed hostname and no action for testing keys.
-    // guards.ts fails closed in production with any documented testing key.
-    (result.metadata?.result_with_testing_key === true ||
+    // Siteverify returns a fixed hostname and no action for testing keys,
+    // so the flag substitutes for those checks in non-prod scopes only
+    // (guards.ts additionally fails closed in production with any
+    // documented testing key).
+    (testingKeyResult ||
       (typeof result.hostname === 'string' &&
         hosts.has(result.hostname.toLowerCase()) &&
         result.action === settings.TURNSTILE_EXPECTED_ACTION))

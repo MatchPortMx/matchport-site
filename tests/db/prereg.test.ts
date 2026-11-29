@@ -237,6 +237,8 @@ it('prereg.turnstile_hostname_mismatch_rejected', async () => {
 })
 
 const turnstileSettings = {
+  // Non-production scope: the testing-key bypass is non-prod-only (F-L1).
+  ENVIRONMENT: 'test',
   TURNSTILE_SECRET_KEY: 'placeholder-turnstile-secret',
   TURNSTILE_EXPECTED_ACTION: sendStatus.action,
 }
@@ -301,9 +303,11 @@ it('turnstile.action_mismatch_rejected', async () => {
 })
 
 it('turnstile.testing_key_flag_bypasses_hostname_and_action', async () => {
+  // Non-production scopes only: the documented testing-key flag substitutes
+  // for the hostname/action checks siteverify cannot supply with a test key.
   const verify = () =>
     verifyTurnstile(
-      turnstileSettings,
+      { ...turnstileSettings, ENVIRONMENT: 'preview' },
       new Set([host]),
       'synthetic-token',
       ip,
@@ -324,6 +328,28 @@ it('turnstile.testing_key_flag_bypasses_hostname_and_action', async () => {
     Response.json({ ...testing, 'error-codes': ['timeout-or-duplicate'] }),
   )
   expect(await verify()).toBe(false)
+})
+
+it('turnstile.testing_key_bypass_refused_in_production', async () => {
+  // F-L1: the refusal lives inside verifyTurnstile, not only in the route
+  // guard — a flagged result never verifies when the injected env is
+  // production-shaped, even when hostname AND action fully match.
+  const settings = { ...turnstileSettings, ENVIRONMENT: 'production' }
+  const hosts = new Set([host])
+  siteverify.mockResolvedValueOnce(
+    Response.json({
+      ...sendStatus,
+      metadata: { result_with_testing_key: true },
+    }),
+  )
+  expect(
+    await verifyTurnstile(settings, hosts, 'synthetic-token', ip, siteverify),
+  ).toBe(false)
+  // Unflagged, valid hostname/action responses still verify in production.
+  siteverify.mockResolvedValueOnce(Response.json(sendStatus))
+  expect(
+    await verifyTurnstile(settings, hosts, 'synthetic-token', ip, siteverify),
+  ).toBe(true)
 })
 
 it('prereg.oversized_body_rejected_400', async () => {
