@@ -183,10 +183,11 @@ jobs:
       # Browser pinned (review fold ⚙️L3): the a11y job pins Chromium through
       # the lockfile-controlled Playwright — the lighthouse job must not lean
       # on the runner's ambient, unpinned Chrome. `npx playwright install
-      # chromium` (no --with-deps: the ubuntu-latest image already carries the
-      # shared libraries; revisit if a run proves otherwise) downloads the
-      # revision the lockfile-pinned @playwright/test 1.65.1 maps to.
-      - run: npx playwright install chromium
+      # --with-deps chromium` (review fold ⚙️L1: ONE convention across the
+      # e2e/a11y/lighthouse jobs — the shared libraries come from the same
+      # lockfile-pinned source as the browser) downloads the revision the
+      # lockfile-pinned @playwright/test 1.65.1 maps to.
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
       # Resolve the Playwright-installed chromium binary (~/.cache/ms-playwright)
       # dynamically via @playwright/test's own executablePath() and assert it
@@ -274,9 +275,32 @@ jobs:
       # Playwright starts Wrangler dev and the loopback capture sink, waits
       # for both health checks, and stops them even on a test failure.
       - run: npx playwright test --project=e2e --project=abuse
+      # Review fold ⚙️M2 (e2e diagnostics): a red run used to leave nothing
+      # to debug. playwright.config.ts retains traces (retain-on-failure)
+      # and screenshots (only-on-failure) in test-results/ and writes the
+      # HTML report to playwright-report/; this step uploads both on every
+      # run. Fixture files (.dev.vars, mail captures) live outside these
+      # two directories and never enter the artifact.
+      - name: Upload Playwright failure artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-e2e
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+      # Review fold ⚙️L3: the specs remove their wrangler state dirs and the
+      # prod-guard config in finally blocks, but a hard crash (timeout,
+      # SIGKILL) can leave them behind — this step is the backstop. rm -rf
+      # handles files and directories alike; unmatched globs are silent
+      # no-ops under -f.
       - name: Remove local fixtures and mail captures
         if: always()
-        run: rm -f .dev.vars dist/server/.dev.vars .wrangler/capture-sink.jsonl
+        run: >-
+          rm -rf .dev.vars dist/server/.dev.vars .wrangler/capture-sink.jsonl
+          .wrangler/e2e-state-* .wrangler/prod-guard-*
+          dist/server/wrangler.pr8-guard.json
 
   legal-gate:
     runs-on: ubuntu-latest
@@ -286,6 +310,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+      # Hermetic version-floor probe (round-1 fold 🏛️L1), mirroring the audit
+      # job's efficacy probe: importing scripts/legal-gate.mjs must not run
+      # the gate, and the version clause is pinned — approved + internal
+      # (-INT-) or pre-release (v0./0. major) BLOCKS; approved +
+      # AP-2026-12-v1.0 passes. Runs on PRs and main alike (the repo's own
+      # documents are still drafts, so their end-to-end path cannot cover
+      # the approved floor).
+      - name: legal-gate version floor (hermetic unit probe)
+        run: node --test scripts/legal-gate.test.mjs
       # PRs report draft status without blocking development. Approval becomes
       # enforcing on main and release tags, before launch.
       - if: github.event_name == 'pull_request'

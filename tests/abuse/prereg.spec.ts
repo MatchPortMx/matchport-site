@@ -18,14 +18,15 @@ async function capturedCount(email: string) {
 }
 
 test('abuse.rate_limit_ip_burst_429', async ({ request, ip }) => {
+  // Review fold ⚙️L2 = 🔐LOW-1 = 🏛️L2 (round-1): the pinned toolchain
+  // (wrangler 4.168.0 dev / workerd) enforces the local IP binding —
+  // proven live. If that ever stops holding, this test goes RED here
+  // instead of self-skipping green; the deployed-preview companion below
+  // keeps its designed LP-0 skip.
   const statuses = []
   for (let i = 0; i < 9; i++) {
     statuses.push((await submit(request, ip, { honeypot: 'fixture' })).status())
   }
-  test.skip(
-    statuses.every((status) => status === 200),
-    'This wrangler dev runtime did not enforce the local IP binding; re-probe on real preview.',
-  )
   expect(statuses).toEqual([...Array(8).fill(200), 429])
 })
 
@@ -59,7 +60,9 @@ test('abuse.rate_limit_email_resend_throttled_generic200', async ({
 
 for (const [name, overrides, status] of [
   ['honeypot_filled_silently_dropped', { honeypot: 'fixture' }, 200],
-  ['time_trap_fast_submit_dropped', { form_rendered_at: 0 }, 200],
+  // Review fold 🔐INFO-1: no static form_rendered_at here — the per-run
+  // Date.now() stamp below is the real fixture; a table constant was dead.
+  ['time_trap_fast_submit_dropped', {}, 200],
   ['oversized_body_rejected', { full_name: 'x'.repeat(8 * 1024) }, 400],
   ['unknown_field_rejected', { unknown_field: true }, 400],
   ['attempt_set_status_rejected', { status: 'confirmed' }, 400],

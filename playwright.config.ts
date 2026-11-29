@@ -24,7 +24,18 @@ export default defineConfig({
   testDir: 'tests',
   testMatch: /.*\.spec\.ts/,
   timeout: 30_000,
-  use: { actionTimeout: 5000 },
+  use: {
+    actionTimeout: 5000,
+    // Review fold ⚙️M2 (e2e diagnostics): traces are retained on failure and
+    // screenshots captured only on failure (both land in test-results/);
+    // the HTML reporter below writes playwright-report/. The e2e CI job
+    // uploads both directories as artifacts, so a red run leaves evidence.
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  // 'list' keeps the terminal output; the HTML report gives CI failures a
+  // reviewable artifact. open: 'never' — never spawn a browser tab (CI).
+  reporter: [['list'], ['html', { open: 'never' }]],
   // Browser traffic shares the local IP bucket; the suite itself tests
   // concurrent requests explicitly. A single worker also isolates sink resets.
   workers: 1,
