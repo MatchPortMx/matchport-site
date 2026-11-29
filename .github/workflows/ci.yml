@@ -1,16 +1,21 @@
 # Continuous Integration for matchport-site.
 #
-# Pipeline order (jobs run in parallel; listed in fail-fast priority):
+# Jobs (display order only — they run in PARALLEL as independent jobs, this
+# is not a dependency chain):
 #   gitleaks → lint → typecheck → unit → audit → lighthouse → a11y → preview
-# gitleaks runs first and fails fast right after checkout — a leaked secret
-# aborts the run (plan §2; 🔐L4 full-history scan in git mode; ⚙️H1 MIT CLI,
-# not the org-licensed action). The scan passes .gitleaks.toml EXPLICITLY
-# (--config, 🔐L2) and the gitleaks job also runs the efficacy probe
+# gitleaks is fail-fast BY PLACEMENT: listed first, its full-history scan
+# starts right after checkout, and a leak aborts the run there (plan §2;
+# 🔐L4 full-history scan in git mode; ⚙️H1 MIT CLI, not the org-licensed
+# action). The scan passes .gitleaks.toml EXPLICITLY (--config, 🔐L2) and
+# the gitleaks job also runs the efficacy probe
 # (scripts/gitleaks-probe.sh) as a second gate.
 #
 # Hardening choices:
 # - Third-party actions pinned by commit SHA (tags are mutable).
 # - gitleaks image pinned by sha256 digest (v8.30.1).
+# - Pin provenance: the action SHAs and the gitleaks image digest above are
+#   the same pins battle-tested in the Matchport app repo's CI — that is
+#   their verification provenance (not re-verifiable offline from here).
 # - Concurrency group per workflow+ref; superseded runs are cancelled.
 # - 20-minute timeout on every job — a hung job never burns the runner.
 # - Least privilege: top-level `permissions: contents: read` only.
