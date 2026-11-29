@@ -6,6 +6,7 @@ type Settings = Pick<
   | 'PUBLIC_SITE_URL'
   | 'RESEND_API_KEY'
   | 'RESEND_MODE'
+  | 'CAPTURE_SINK_BRIDGE_URL'
   | 'RESEND_FROM'
   | 'RESEND_REPLY_TO'
 >
@@ -86,6 +87,21 @@ export async function sendConfirmationEmail(
     if (capturedConfirmationEmails.length === captureLimit)
       capturedConfirmationEmails.shift()
     capturedConfirmationEmails.push(message)
+    if (settings.CAPTURE_SINK_BRIDGE_URL) {
+      // The route already runs email delivery in waitUntil, off the response
+      // path. Keep that task alive through the best-effort local bridge POST.
+      try {
+        await fetch(settings.CAPTURE_SINK_BRIDGE_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(message),
+          redirect: 'manual',
+          signal: AbortSignal.timeout(2000),
+        })
+      } catch {
+        // The in-memory capture is authoritative even if the bridge is down.
+      }
+    }
     return
   }
   if (settings.RESEND_MODE !== 'live' || !settings.RESEND_API_KEY)

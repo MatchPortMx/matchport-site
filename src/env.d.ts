@@ -39,6 +39,8 @@ declare namespace Cloudflare {
     RESEND_API_KEY?: string
     /** 'live' | 'capture' (in-memory sink — preview/local). */
     RESEND_MODE: string
+    /** Opt-in local test mail collector; forbidden in production. */
+    CAPTURE_SINK_BRIDGE_URL?: string
     RESEND_FROM: string
     RESEND_REPLY_TO: string
     /** Confirm-link base + OG/sitemap origin. */
