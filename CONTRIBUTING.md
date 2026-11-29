@@ -63,6 +63,17 @@ Turnstile test keys) — produced by the `ci / preview` job via
   pending). It activates unchanged once Daniel adds them; until then it always
   reports success with a "skipped" notice, which is why it is not a required
   check.
+- The repo secrets keep the names `CF_API_TOKEN`/`CF_ACCOUNT_ID`, but the job
+  **maps them to the canonical `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`**
+  names wrangler reads — and only in the `wrangler` step's own `env:`. The
+  secrets are never job-level env: `npm ci` and `npm run build` run dependency
+  lifecycle scripts that must not see the token.
+- The preview URL is parsed from `wrangler preview --json` structured output
+  (`scripts/preview-url.mjs`), not scraped from human-readable text. The job
+  gates on the URL answering **200 or a 301/302/303/307/308 redirect** — once
+  preview-scoped Cloudflare Access protects the preview URLs (plan B2), the
+  redirect IS the Access challenge: proof the preview is up and protected.
+  PR-8 upgrades this to an **Access service-token authenticated gate**.
 - While the preview job is skipped, `lighthouse` and `a11y` run against the
   **local `dist/` build** (real signal on every PR). PR-8 moves them to the
   per-PR Preview URL once previews are live.

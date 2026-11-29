@@ -150,29 +150,99 @@ jobs:
   # Turnstile test keys). `wrangler deploy` is reserved for main→production
   # (LP-6) and is NEVER run here: it promotes to 100% production traffic
   # (plan ⚙️R2-N1). Until the CF_API_TOKEN + CF_ACCOUNT_ID repo secrets exist
-  # (LP-0 — Cloudflare account setup pending), this job self-skips: secrets
-  # cannot be referenced directly in `if:`, so they are mapped to env first.
-  # NOT part of the branch-protection required-check list (CONTRIBUTING.md).
+  # (LP-0 — Cloudflare account setup pending), this job self-skips after the
+  # cfg check. NOT part of the branch-protection required-check list
+  # (CONTRIBUTING.md).
+  #
+  # Secret handling (review fold 🔐I1+L3): the repo secret NAMES stay
+  # CF_API_TOKEN/CF_ACCOUNT_ID, but wrangler authenticates from the canonical
+  # CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID — the wrangler step maps them.
+  # Secrets are never exposed at job level: `npm ci`/`npm run build` run
+  # dependency lifecycle scripts, and a job-level `env:` would hand the token
+  # to every one of them. A first `cfg` step (no lifecycle scripts, no install)
+  # checks the secrets for emptiness ONLY and exports has_cf; every later step
+  # gates on it, and ONLY the wrangler step gets a step-level env: mapping.
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Cloudflare secrets (emptiness only — no lifecycle scripts)
+        id: cfg
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_ACCOUNT_ID" ]; then
+            echo "has_cf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_cf=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Preview deploy skipped (no Cloudflare secrets yet)
-        if: env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == ''
+        if: steps.cfg.outputs.has_cf != 'true'
         run: echo "CF_API_TOKEN/CF_ACCOUNT_ID not set — preview deploy self-skips until LP-0 lands. See CONTRIBUTING.md."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cfg.outputs.has_cf == 'true'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
+        if: steps.cfg.outputs.has_cf == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
+      # No secret env here BY DESIGN (🔐I1+L3): npm ci runs package
+      # postinstall lifecycle scripts; they must never see the CF token.
       - run: npm ci && npm run build
-        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
-      # Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1):
-      # parse the Preview URL from the output, then gate on it answering 200.
+        if: steps.cfg.outputs.has_cf == 'true'
+      # Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1).
+      #
+      # URL extraction (review fold ⚙️M1): `wrangler preview --json` — verified
+      # against the PINNED wrangler 4.168.0 (`npx wrangler preview --help` +
+      # bundled source) — prints exactly one JSON object on stdout
+      # ({preview:{urls:[…]}}; warnings on stderr), so the URL is parsed from
+      # structured output, not scraped from human-readable text.
+      # scripts/preview-url.mjs extracts it (preview.urls first, then
+      # deployment.urls) and rejects anything that is not an https:// URL.
+      # `--name` is required: actions/checkout leaves a detached HEAD, and the
+      # pinned wrangler derives the Preview name from `git branch
+      # --show-current` (empty on detached HEAD → hard error); GITHUB_HEAD_REF
+      # (PR head branch) / GITHUB_REF_NAME (push branch) keeps previews
+      # branch-isolated.
+      #
+      # Gate (review fold ⚙️M2): accept 200 OR a 301/302/303/307/308 redirect —
+      # once preview-scoped Cloudflare Access exists (plan B2/🔐R2-N6) a bare
+      # curl gets a 302 challenge, which proves the preview is up AND
+      # protected. PR-8 upgrades this to an Access service-token
+      # authenticated gate (CONTRIBUTING.md).
       - name: Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1)
-        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
-        run: npx wrangler preview 2>&1 | tee preview.log && grep -Eo 'https://[a-z0-9.-]+workers.dev[^ ]*' preview.log | head -1 > preview-url.txt && test -s preview-url.txt && curl -sf -o /dev/null -w '%{http_code}' "$(cat preview-url.txt)" | grep 200
+        if: steps.cfg.outputs.has_cf == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          npx wrangler preview --name "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" --json \
+            > preview-output.json 2> preview-stderr.log
+          PREVIEW_URL="$(node scripts/preview-url.mjs preview-output.json)" || {
+            echo "preview-url: could not extract the Preview URL — wrangler output follows:" >&2
+            cat preview-output.json preview-stderr.log >&2 || true
+            exit 1
+          }
+          printf '%s\n' "$PREVIEW_URL" | tee preview-url.txt
+          set +e
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$PREVIEW_URL")"
+          curl_exit=$?
+          set -e
+          if [ "$curl_exit" -ne 0 ] || [ -z "$code" ]; then
+            echo "preview gate failed: curl exited $curl_exit (HTTP code '$code') for $PREVIEW_URL" >&2
+            cat preview-stderr.log >&2 || true
+            exit 1
+          fi
+          case "$code" in
+            200)
+              echo "preview gate: $PREVIEW_URL answered 200"
+              ;;
+            301|302|303|307|308)
+              echo "preview gate: $PREVIEW_URL answered $code (redirect — Cloudflare Access challenge: preview is up AND protected)"
+              ;;
+            *)
+              echo "preview gate failed: $PREVIEW_URL answered $code (expected 200 or a 301/302/303/307/308 redirect)" >&2
+              exit 1
+              ;;
+          esac
