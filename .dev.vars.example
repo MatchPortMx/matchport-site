@@ -5,6 +5,8 @@
 #
 # Production and preview values live in the Worker's encrypted environment
 # (dashboard or `wrangler secret put`), never in this repository.
+# Only the production Worker sets ENVIRONMENT=production.
+ENVIRONMENT=development
 
 # Cloudflare Turnstile (https://developers.cloudflare.com/turnstile/)
 PUBLIC_TURNSTILE_SITE_KEY=sitekey-de-turnstile
@@ -30,5 +32,6 @@ RESEND_REPLY_TO=contacto@matchport.mx
 # Site
 PUBLIC_SITE_URL=http://localhost:4321
 
-# HMAC salt for consent-evidence email hashing (landing Worker only)
-EMAIL_HASH_SALT=sal-para-hash
+# Throwaway HMAC salt example for local consent evidence only. Use a separate,
+# randomly generated value in each deployed Worker scope; do not commit it.
+EMAIL_HASH_SALT=placeholder-local-only

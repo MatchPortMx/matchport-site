@@ -543,7 +543,7 @@ input[aria-invalid="true"]:focus {
   box-shadow: 0 0 0 3px rgba(32, 85, 212, 0.4);
 }
 
-/* neutral "not wired yet" state (PR-2: validation only, no fetch) */
+/* success block that replaces the form after a 200 (PR-5) */
 .form-status {
   background: #f0f9ff;
   border: 1px solid #bae6fd;
@@ -560,6 +560,17 @@ input[aria-invalid="true"]:focus {
   font-size: 13px;
   color: #0369a1;
   margin: 0;
+  line-height: 1.6;
+}
+
+/* inline form-level message (captcha / rate limit / server — PR-5) */
+.form-notice {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: #b91c1c;
   line-height: 1.6;
 }
 

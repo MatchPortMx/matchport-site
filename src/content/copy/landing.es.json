@@ -31,6 +31,10 @@
       "title": "Registra tu empresa",
       "subtitle": "Completa el formulario y solicita acceso anticipado. Te contactaremos antes del lanzamiento.",
       "submit": "Confirmar mi pre-registro",
+      "success": {
+        "title": "Pre-registro recibido",
+        "body": "Si el correo es válido, te enviamos un enlace de confirmación. Revisa tu bandeja de entrada (y la carpeta de spam). El enlace vence en 48 horas."
+      },
       "optional": "(opcional)",
       "honeypot_label": "No completar este campo",
       "roles": {
@@ -143,9 +147,10 @@
       "number_invalid": "Escribe un número entero entre 0 y 100,000.",
       "consent_required": "Para continuar, acepta el Aviso de Privacidad y los Términos y Condiciones.",
       "success": "Si el correo es válido, te enviamos un enlace de confirmación. Revisa tu bandeja de entrada (y la carpeta de spam). El enlace vence en 48 horas.",
-      "captcha_failed": "No pudimos verificar que no eres un bot. Recarga la página e inténtalo de nuevo.",
-      "rate_limited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
-      "server_error": "Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos o escríbenos a [CORREO DE CONTACTO].",
+      "captcha_failed": "Verificación fallida, inténtalo de nuevo.",
+      "turnstile_required": "Espera a que se complete la verificación de seguridad.",
+      "rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+      "server_error": "Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos.",
       "link_invalid": "Este enlace ya fue usado o venció. Si crees que es un error, escríbenos a [CORREO DE CONTACTO].",
       "submit_unavailable_title": "Envío disponible próximamente",
       "submit_unavailable_body": "Tu información pasó la validación, pero el envío del formulario aún no está activo. No se ha enviado ningún dato."
