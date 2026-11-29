@@ -14,7 +14,8 @@
     "check": "astro check",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "cron:dev": "wrangler dev --config worker-cron/wrangler.jsonc --test-scheduled"
   },
   "dependencies": {
     "@astrojs/cloudflare": "14.4.9",

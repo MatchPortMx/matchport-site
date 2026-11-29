@@ -1,0 +1,25 @@
+# Local development secrets for the retention-cron Worker (PR-7 / plan §8).
+# Wrangler reads .dev.vars from the SAME directory as this Wrangler config
+# (worker-cron/). Copy to worker-cron/.dev.vars (gitignored) and replace the
+# values with throwaway LOCAL examples like these.
+#
+# NEVER put real values in the repo — it is public and gitleaks is a hard CI
+# gate. Production secrets are set at LP-6 with `wrangler secret put`:
+#
+#   wrangler secret put NEON_DATABASE_URL_CRON  # role landing_cron DSN
+#   wrangler secret put CF_ANALYTICS_API_TOKEN  # scoped Account Analytics: Read
+#   wrangler secret put RESEND_API_KEY          # alert-only (⚙️R2-N4/🔐R2-N5)
+
+# Local ephemeral Postgres (role landing_cron — see tests/db/fixtures.ts).
+NEON_DATABASE_URL_CRON=postgres://landing_cron:contrasena-local@localhost:5432/postgres
+
+# Throwaway local values only — the AE query will 401 and the alert step
+# logs + skips (that is the expected local behaviour).
+CF_ANALYTICS_API_TOKEN=token-local-de-analytics
+RESEND_API_KEY=clave-local-de-resend
+
+# RESEND_FROM / RESEND_REPLY_TO are plain vars (worker-cron/wrangler.jsonc),
+# not secrets — no need to duplicate them here.
+
+# Optional: alert threshold override (default 10 when unset).
+# FORM_ERROR_ALERT_THRESHOLD=10

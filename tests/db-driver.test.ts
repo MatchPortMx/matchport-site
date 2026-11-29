@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless'
 import { Client } from 'pg'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { connectPreRegistrationDb } from '../src/lib/db'
+import { connectCronDb } from '../worker-cron/src/cron'
 
 const rows = [{ created: true }]
 const httpQuery = vi.fn(async () => rows)
@@ -43,5 +44,26 @@ it('db.selects_pg_tcp_for_localhost', async () => {
   }
   expect(connect).toHaveBeenCalledTimes(2)
   expect(end).toHaveBeenCalledTimes(2)
+  expect(neon).not.toHaveBeenCalled()
+})
+
+// PR-7: the retention-cron Worker MUST follow the same dual-driver pattern
+// (dispatch ruling). Its executor returns the node-postgres-shaped result
+// ({ rows, rowCount }) so the DELETE counts come from the driver.
+
+it('cron_db.selects_neon_http_for_neon_host', async () => {
+  const url = 'postgresql://test@ep-example.neon.tech/test'
+  await connectCronDb(url)('DELETE FROM x', [])
+  // fullResults gives the DML rowCount (deleted-row counts for the log).
+  expect(neon).toHaveBeenLastCalledWith(url, { fullResults: true })
+  expect(httpQuery).toHaveBeenLastCalledWith('DELETE FROM x', [])
+  expect(Client).not.toHaveBeenCalled()
+})
+
+it('cron_db.selects_pg_tcp_for_localhost', async () => {
+  const url = 'postgresql://test@localhost:5433/test'
+  await connectCronDb(url)('DELETE FROM x', [])
+  expect(Client).toHaveBeenLastCalledWith({ connectionString: url })
+  expect(tcpQuery).toHaveBeenLastCalledWith('DELETE FROM x', [])
   expect(neon).not.toHaveBeenCalled()
 })
