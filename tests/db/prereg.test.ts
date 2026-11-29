@@ -193,11 +193,23 @@ it('prereg.volumen_enum_only', () => {
 })
 
 it('prereg.honeypot_filled_returns_generic_200_no_write', async () => {
+  // LOW-1: the opaque 200 fires whenever the honeypot is filled — even
+  // when OTHER fields are also invalid (garbage email, empty name) — with
+  // nothing written and no side effects consumed.
+  const garbage = await submit({
+    ...payload(),
+    email: 'not-an-email',
+    full_name: '',
+    honeypot: 'filled',
+  })
+  expect(garbage.status).toBe(200)
+  expect(await garbage.json()).toEqual(generic)
   const response = await submit({ ...payload(), honeypot: 'filled' })
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual(generic)
   expect(siteverify).not.toHaveBeenCalled()
   expect(connect).not.toHaveBeenCalled()
+  expect(emailLimit).not.toHaveBeenCalled()
   expect(capturedConfirmationEmails).toHaveLength(0)
 })
 
@@ -425,6 +437,26 @@ it('prereg.method_and_origin_gates_do_not_call_limiters', async () => {
   expect(response.status).toBe(405)
   expect(response.headers.get('allow')).toBe('POST')
   await methodContext.finish()
+  // INFO-1: the 405 (guard now inside the try) carries the full baseline.
+  expect(response.headers.get('x-frame-options')).toBe('DENY')
+  expect(response.headers.get('content-security-policy')).toBe(
+    "frame-ancestors 'none'",
+  )
+  expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+  expect(response.headers.get('cache-control')).toBe('no-store')
+  // INFO-1: a runtime WITHOUT cfContext still gets the baselined 405
+  // (reject uses optional chaining) instead of Astro default error page.
+  const bareContext = {
+    request,
+    url: new URL(request.url),
+    site: new URL('https://www.matchport.com.mx'),
+    locals: {},
+  } as unknown as APIContext
+  const bare = await preRegister(bareContext)
+  expect(bare.status).toBe(405)
+  expect(bare.headers.get('x-frame-options')).toBe('DENY')
+  expect(bare.headers.get('cache-control')).toBe('no-store')
   const post = makeRequest(JSON.stringify(payload()))
   post.headers.set('origin', 'https://other.example.invalid')
   const originContext = requestContext(post)

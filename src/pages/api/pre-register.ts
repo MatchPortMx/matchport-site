@@ -41,6 +41,12 @@ function originAllowed(
   }
 }
 
+function isHoneypotFilled(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false
+  const honeypot = (body as Record<string, unknown>).honeypot
+  return typeof honeypot === 'string' && honeypot.length > 0
+}
+
 export const ALL: APIRoute = async ({ request, locals, site, url }) => {
   // Astro's pinned adapter removed `locals.runtime`; bindings are read here
   // (never at module scope) and waitUntil comes from `locals.cfContext`.
@@ -59,12 +65,18 @@ export const ALL: APIRoute = async ({ request, locals, site, url }) => {
     }
   }
   function reject(status: number, error: string, extra?: HeadersInit) {
-    ctx.waitUntil(record(error))
+    // INFO-1: optional chaining — a runtime without `cfContext` must skip
+    // telemetry, never the response itself (which carries the baseline).
+    ctx?.waitUntil?.(record(error))
     return workerJson({ ok: false, error }, status, extra)
   }
 
-  if (request.method !== 'POST') return reject(405, 'method', { Allow: 'POST' })
   try {
+    // INFO-1: the method guard lives INSIDE the try, so no pre-try throw
+    // can swap this reject for Astro's default error page (which would
+    // skip the in-route header baseline).
+    if (request.method !== 'POST')
+      return reject(405, 'method', { Allow: 'POST' })
     const hosts = expectedHostnames(bindings.TURNSTILE_EXPECTED_HOSTNAMES)
     if (!originAllowed(request.headers.get('origin'), hosts))
       return reject(400, 'validation')
@@ -80,19 +92,13 @@ export const ALL: APIRoute = async ({ request, locals, site, url }) => {
     } catch {
       return reject(400, 'validation')
     }
+    // LOW-1: a FILLED honeypot always gets the silent generic 200 with
+    // nothing written — detected on the raw parsed body BEFORE zod, so it
+    // is opaque even when other fields are invalid too (a honeypot +
+    // garbage payload is indistinguishable from a honeypot alone).
+    if (isHoneypotFilled(body)) return accepted()
     const parsed = preRegisterServerSchema.safeParse(body)
-    if (!parsed.success) {
-      // Keep the strict schema: only the string honeypot's max(0) issue
-      // alone gets the opaque response. Other invalid shapes still fail.
-      const [issue] = parsed.error.issues
-      if (
-        parsed.error.issues.length === 1 &&
-        issue.code === 'too_big' &&
-        issue.path[0] === 'honeypot'
-      )
-        return accepted()
-      return reject(400, 'validation')
-    }
+    if (!parsed.success) return reject(400, 'validation')
     const lead = parsed.data
     if (!(await checkEmailLimit(bindings, lead.email)))
       return reject(429, 'rate_limited')
