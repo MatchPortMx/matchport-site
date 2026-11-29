@@ -16,10 +16,13 @@ title = "matchport-site secret rules"
 useDefault = true
 
 # Resend API key (RESEND_API_KEY) — https://resend.com
+# 8-char floor after "re_" (appsec L1): real Resend keys are much longer, and
+# a bare 2-char floor alerts on short innocuous "re_…" fragments (alert
+# fatigue). scripts/gitleaks-probe.sh pins the floor with its sample shape.
 [[rules]]
 id = "resend-api-key"
 description = "Resend API key"
-regex = '''\bre_[A-Za-z0-9_]{2,}\b'''
+regex = '''\bre_[A-Za-z0-9_]{8,}\b'''
 keywords = ["re_"]
 
 [rules.allowlist]

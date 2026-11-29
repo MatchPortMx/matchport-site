@@ -46,6 +46,9 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 # --- synthetic samples (inert pieces only; assembled at runtime) -------------
 
 # Resend key WITH an underscore (SFN-11 shape; custom resend-api-key rule).
+# 17 chars after "re_" — comfortably above the rule's 8-char floor (appsec L1:
+# the floor kills short innocuous "re_…" fragment alerts without missing any
+# real key).
 resend_value="$(printf 're_%s_%s' 'aB12Cd34' 'eF56Gh78')"
 printf 'RESEND_API_KEY=%s\n' "$resend_value" >"$WORK_DIR/01-resend.txt"
 
@@ -81,7 +84,8 @@ shape_fail() {
   echo "gitleaks-probe: FAIL — assembled $1 does not match its expected shape" >&2
   exit 1
 }
-[[ ${#resend_value} -eq 20 && "$resend_value" == re_* ]] || shape_fail 'resend sample'
+# Resend sample: 20 chars total = "re_" + 17 (>= the rule's 8-char floor).
+[[ ${#resend_value} -eq 20 && "$resend_value" == re_* && "$resend_value" =~ ^re_[A-Za-z0-9_]{8,}$ ]] || shape_fail 'resend sample'
 [[ ${#salt_value} -eq 32 && "$salt_value" =~ ^[A-Za-z0-9]{32}$ ]] || shape_fail 'salt sample'
 [[ "$neon_value" == postgresql* && "$neon_value" == *".neon.tech"* ]] || shape_fail 'neon sample'
 [[ "$aws_value" =~ ^AKIA[A-Z2-7]{16}$ ]] || shape_fail 'aws sample'

@@ -36,9 +36,12 @@ each job:
 Job essentials:
 
 - **gitleaks** — full git history (`fetch-depth: 0`, git mode), MIT CLI via a
-  sha256-pinned Docker image; the repo's `.gitleaks.toml` adds Resend/Neon/
-  salt rules on top of the defaults. Fails the run on any leak — this is a
-  **public repo**: no secrets, ever.
+  sha256-pinned Docker image; the repo's `.gitleaks.toml` is passed
+  **explicitly** (`--config`) — auto-discovery would silently fall back to
+  defaults-only if the file were ever renamed or moved. The job then runs
+  `scripts/gitleaks-probe.sh` so rule **efficacy** is a CI gate, not a
+  one-off. Fails the run on any leak — this is a **public repo**: no secrets,
+  ever.
 - **lint / typecheck / unit** — `biome ci .`, `astro check` + `tsc --noEmit`,
   `vitest run`. All installs use `npm ci` (never `npm install`).
 - **audit** — blocking on high/critical in production deps
@@ -117,10 +120,13 @@ bash scripts/gitleaks-probe.sh
 ```
 
 The probe assembles synthetic samples for each secret shape the project
-cares about (a Resend key with an underscore, an `EMAIL_HASH_SALT` value, a
-Neon DSN, an AWS access key id, a GitHub PAT), scans them with the same
+cares about (a Resend key with an underscore — 17 chars after `re_`, safely
+above the rule's 8-char length floor — an `EMAIL_HASH_SALT` value, a Neon
+DSN, an AWS access key id, a GitHub PAT), scans them with the same
 sha256-pinned gitleaks image CI uses, and asserts every shape is caught —
 while the two Cloudflare-documented Turnstile test constants (public values,
 not secrets) stay unflagged. CI runs that pinned image in **git mode over
-the full history** (`fetch-depth: 0`); the probe covers working-tree mode
-against the mounted repo config.
+the full history** (`fetch-depth: 0`, explicit `--config`); the probe covers
+working-tree mode against the mounted repo config — and **runs in CI as the
+gitleaks job's second step**, so rule efficacy is continuously enforced, not
+just locally provable.

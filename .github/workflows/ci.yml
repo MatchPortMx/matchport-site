@@ -4,8 +4,9 @@
 #   gitleaks → lint → typecheck → unit → audit → lighthouse → a11y → preview
 # gitleaks runs first and fails fast right after checkout — a leaked secret
 # aborts the run (plan §2; 🔐L4 full-history scan in git mode; ⚙️H1 MIT CLI,
-# not the org-licensed action). The repo's .gitleaks.toml is picked up
-# automatically by the CLI.
+# not the org-licensed action). The scan passes .gitleaks.toml EXPLICITLY
+# (--config, 🔐L2) and the gitleaks job also runs the efficacy probe
+# (scripts/gitleaks-probe.sh) as a second gate.
 #
 # Hardening choices:
 # - Third-party actions pinned by commit SHA (tags are mutable).
@@ -40,15 +41,26 @@ jobs:
     timeout-minutes: 20
     steps:
       # Full history: gitleaks in git mode scans every commit, not just the
-      # latest push (plan 🔐L4).
+      # latest push (plan 🔐L4). The config is passed EXPLICITLY (--config,
+      # review fold 🔐L2) — auto-discovery would silently fall back to
+      # defaults-only (still green) if .gitleaks.toml were ever renamed or
+      # moved.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: gitleaks (git mode, full history)
+      - name: gitleaks (git mode, full history, explicit config)
         run: >-
           docker run --rm -v "$PWD:/repo"
           zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          git /repo --redact --verbose
+          git /repo --config /repo/.gitleaks.toml --redact --verbose
+      # Efficacy gate (review fold 🔐L2): the scan above proves "no leaks";
+      # the probe below proves the rules would actually CATCH one — rule
+      # efficacy as a CI gate, not a one-off. Its report parser needs node
+      # (no npm ci — plain node is enough).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: bash scripts/gitleaks-probe.sh
 
   lint:
     runs-on: ubuntu-latest
