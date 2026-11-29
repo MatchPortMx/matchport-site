@@ -15,6 +15,12 @@ TURNSTILE_EXPECTED_ACTION=pre-register
 # Neon Postgres (local dev: a throwaway branch — never production)
 NEON_DATABASE_URL_RW=postgres://usuario:contrasena@rama-de-neon/db
 
+# drizzle-kit + tests/db — NOT a Worker var (NEON_DATABASE_URL_RW above is):
+# the local Postgres DSN for `npx drizzle-kit migrate` and the tests/db
+# suite (see docs/migrations.md). Commented out on purpose: the local docker
+# database is optional and, when this is unset, the db tests simply skip.
+# DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres
+
 # Resend (local dev: capture mode — no live email is sent)
 RESEND_API_KEY=clave-de-resend
 RESEND_MODE=capture

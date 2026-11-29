@@ -120,8 +120,8 @@ bash scripts/gitleaks-probe.sh
 ```
 
 The probe assembles synthetic samples for each secret shape the project
-cares about (a Resend key with an underscore — 17 chars after `re_`, safely
-above the rule's 8-char length floor — an `EMAIL_HASH_SALT` value, a Neon
+cares about (a Resend key with an underscore — 33 chars after `re_`, safely
+above the rule's 24-char length floor — an `EMAIL_HASH_SALT` value, a Neon
 DSN, an AWS access key id, a GitHub PAT), scans them with the same
 sha256-pinned gitleaks image CI uses, and asserts every shape is caught —
 while the two Cloudflare-documented Turnstile test constants (public values,
