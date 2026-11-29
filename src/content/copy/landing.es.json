@@ -133,6 +133,30 @@
         "pending": "Verificación anti-bots: configuración pendiente."
       }
     },
+    "confirm": {
+      "interstitial": {
+        "title": "Confirma tu correo — Matchport",
+        "description": "Confirma tu correo electrónico para completar tu pre-registro en Matchport.",
+        "heading": "Confirma tu correo",
+        "body": "Solo falta un paso: pulsa el botón para confirmar que este correo es tuyo y completar tu pre-registro.",
+        "submit": "Confirmar mi correo",
+        "expiry_note": "El enlace vence en 48 horas y solo puede usarse una vez."
+      },
+      "confirmed": {
+        "title": "Correo confirmado — Matchport",
+        "description": "Tu correo quedó confirmado. Te avisaremos antes del lanzamiento de Matchport.",
+        "heading": "Correo confirmado",
+        "body": "Gracias por confirmar tu correo. Tu pre-registro quedó completado y te avisaremos antes del lanzamiento de Matchport.",
+        "back_home": "Volver al inicio"
+      },
+      "invalid": {
+        "title": "Enlace no válido — Matchport",
+        "description": "El enlace de confirmación no es válido, venció o ya fue usado.",
+        "heading": "Enlace no válido",
+        "body": "Este enlace de confirmación no es válido, venció o ya fue usado. Si quieres recibir un enlace nuevo, vuelve al inicio y completa de nuevo el pre-registro.",
+        "back_home": "Volver al inicio"
+      }
+    },
     "simplified_aviso": {
       "title": "Aviso de Privacidad (resumen).",
       "draft_note": "Textos legales en borrador · pre-lanzamiento",

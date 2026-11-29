@@ -115,6 +115,36 @@ export const landingCopySchema = z.object({
     link_text: z.string().min(1),
     link_note: z.string().min(1),
   }),
+  /** Confirmation flow (PR-6): GET interstitial + static result pages. */
+  confirm: z.object({
+    /** /api/confirm GET — the non-mutating page carrying the POST form. */
+    interstitial: z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      heading: z.string().min(1),
+      body: z.string().min(1),
+      /** Submit button — POSTs the hidden token back to /api/confirm. */
+      submit: z.string().min(1),
+      /** Single-use + 48 h expiry reminder under the button. */
+      expiry_note: z.string().min(1),
+    }),
+    /** /confirmado — after a successful POST. */
+    confirmed: z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      heading: z.string().min(1),
+      body: z.string().min(1),
+      back_home: z.string().min(1),
+    }),
+    /** /enlace-no-valido — ONE generic message for every failure shape. */
+    invalid: z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      heading: z.string().min(1),
+      body: z.string().min(1),
+      back_home: z.string().min(1),
+    }),
+  }),
   messages: z.object({
     required: z.string().min(1),
     email_invalid: z.string().min(1),

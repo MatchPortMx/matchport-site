@@ -1,0 +1,20 @@
+---
+import { getEntry } from 'astro:content'
+import Base from '../layouts/Base.astro'
+import '../styles/confirm.css'
+
+const landing = await getEntry('copy', 'landing.es')
+if (!landing) throw new Error('Content entry copy/landing.es is missing')
+
+const page = landing.data.confirm.confirmed
+---
+
+<Base title={page.title} description={page.description}>
+  <main class="confirm-page">
+    <div class="confirm-card">
+      <h1>{page.heading}</h1>
+      <p>{page.body}</p>
+      <a class="confirm-back" href="/">{page.back_home}</a>
+    </div>
+  </main>
+</Base>
