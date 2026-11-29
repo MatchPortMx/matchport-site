@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/package-lock.json", "!opencode.json", "!.opencode"]
+    "includes": [
+      "**",
+      "!**/package-lock.json",
+      "!opencode.json",
+      "!.opencode",
+      "!drizzle"
+    ]
   },
   "formatter": {
     "enabled": true,
