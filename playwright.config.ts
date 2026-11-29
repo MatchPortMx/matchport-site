@@ -43,7 +43,7 @@ export default defineConfig({
             command: 'node tests/support/wrangler-dev.mjs',
             url: `${workerURL}/api/health`,
             timeout: 45_000,
-            gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
+            gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 5000 },
           },
         ]),
   ],

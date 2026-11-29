@@ -26,9 +26,9 @@ requiring a job that does not exist stalls every PR on
 "Expected — waiting for status"). The list grows in the PR that introduces
 each job:
 
-| Required on `main`                                                                                        | Since | Notes                                               |
-| --------------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------- |
-| `ci / typecheck`, `ci / lint`, `ci / unit`, `ci / gitleaks`, `ci / audit`, `ci / lighthouse`, `ci / a11y` | PR-3  | the PR-3 required list — exactly this, nothing more |
+| Required on `main`                                                                                        | Since | Notes                                                                        |
+| --------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------- |
+| `ci / typecheck`, `ci / lint`, `ci / unit`, `ci / gitleaks`, `ci / audit`, `ci / lighthouse`, `ci / a11y` | PR-3  | the PR-3 required list — exactly this, nothing more                          |
 | `ci / e2e`, `ci / legal-gate`                                                                             | PR-8  | operator adds these to branch protection at merge, once both jobs can report |
 
 `ci / preview` is **never** in the required list (see below).
