@@ -9,3 +9,9 @@ dist/
 .env
 .env.*
 !.dev.vars.example
+
+# tool outputs (PR-3: Lighthouse CI + Playwright)
+.lighthouseci/
+test-results/
+playwright-report/
+
