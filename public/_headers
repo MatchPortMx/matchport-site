@@ -1,0 +1,20 @@
+# Applies to STATIC ASSETS ONLY — Worker-generated responses (/api/*) set the
+# full security baseline in-route via src/lib/headers.ts (PR-5; plan ⚙️B1/🔐R2-N3).
+# CSP split (plan 🔐H1): the Astro <meta> CSP owns script-src/style-src and the
+# other directives; this file carries ONLY frame-ancestors (a meta tag cannot
+# set it) so the two policies never double-block the hydrated island.
+# HSTS preload: served on apex too; submitted to the preload list only after
+# apex + web subdomains are confirmed HTTPS-only (plan 🔐L3).
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=()
+  Content-Security-Policy: frame-ancestors 'none'
+/api/confirm
+  Referrer-Policy: no-referrer
+/confirmado
+  Referrer-Policy: no-referrer
+/enlace-no-valido
+  Referrer-Policy: no-referrer
