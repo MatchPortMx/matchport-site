@@ -1,0 +1,178 @@
+# Continuous Integration for matchport-site.
+#
+# Pipeline order (jobs run in parallel; listed in fail-fast priority):
+#   gitleaks → lint → typecheck → unit → audit → lighthouse → a11y → preview
+# gitleaks runs first and fails fast right after checkout — a leaked secret
+# aborts the run (plan §2; 🔐L4 full-history scan in git mode; ⚙️H1 MIT CLI,
+# not the org-licensed action). The repo's .gitleaks.toml is picked up
+# automatically by the CLI.
+#
+# Hardening choices:
+# - Third-party actions pinned by commit SHA (tags are mutable).
+# - gitleaks image pinned by sha256 digest (v8.30.1).
+# - Concurrency group per workflow+ref; superseded runs are cancelled.
+# - 20-minute timeout on every job — a hung job never burns the runner.
+# - Least privilege: top-level `permissions: contents: read` only.
+# - Every install is `npm ci` (lockfile-reproducible, plan 🔐M7 — never
+#   `npm install` in CI).
+# - `preview` self-skips until the CF_API_TOKEN + CF_ACCOUNT_ID repo secrets
+#   exist (LP-0); it is NOT in the branch-protection required-check list.
+#   PR previews NEVER run `wrangler deploy` — it promotes to production and
+#   is reserved for main→production in LP-6 (plan ⚙️R2-N1).
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history: gitleaks in git mode scans every commit, not just the
+      # latest push (plan 🔐L4).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: gitleaks (git mode, full history)
+        run: >-
+          docker run --rm -v "$PWD:/repo"
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --verbose
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx biome ci .
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Generates .astro/types.d.ts (astro:content module + collection types)
+      # so tsc --noEmit can compile src/content.config.ts on a fresh checkout.
+      - run: npx astro sync
+      - run: npx astro check
+      - run: npx tsc --noEmit
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Blocking (plan ⚙️L2): high/critical advisories in PRODUCTION deps fail
+      # the pipeline. Moderate findings are reported, not blocking.
+      - name: npm audit --omit=dev --audit-level=high (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      # Report-only (plan 🔐M7): the same audit-level over ALL dependencies,
+      # build toolchain included. Dev deps never ship to production, so a
+      # dev-only high advisory must not block the pipeline — but it must be
+      # visible here and in the Dependabot security queue, not silently green.
+      - name: npm audit --audit-level=high (report-only, all deps)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # LHCI runs against the local dist build (see CONTRIBUTING.md — the
+      # per-PR Cloudflare Preview URL moves here once LP-0 lands: plan ⚙️H3).
+      # Budgets (plan §6.2): performance, accessibility, best-practices, seo
+      # each ≥ 0.9 — .lighthouserc.json.
+      - run: npx lhci autorun
+
+  a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # axe-core scans the locally served build (plan §6.1: zero
+      # serious/critical violations on every public page).
+      - run: npx playwright test
+
+  # PR preview deploy — branch-isolated Cloudflare Preview reading the
+  # `previews` block of wrangler.jsonc (preview Neon branch, RESEND_MODE=capture,
+  # Turnstile test keys). `wrangler deploy` is reserved for main→production
+  # (LP-6) and is NEVER run here: it promotes to 100% production traffic
+  # (plan ⚙️R2-N1). Until the CF_API_TOKEN + CF_ACCOUNT_ID repo secrets exist
+  # (LP-0 — Cloudflare account setup pending), this job self-skips: secrets
+  # cannot be referenced directly in `if:`, so they are mapped to env first.
+  # NOT part of the branch-protection required-check list (CONTRIBUTING.md).
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Preview deploy skipped (no Cloudflare secrets yet)
+        if: env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == ''
+        run: echo "CF_API_TOKEN/CF_ACCOUNT_ID not set — preview deploy self-skips until LP-0 lands. See CONTRIBUTING.md."
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci && npm run build
+        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
+      # Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1):
+      # parse the Preview URL from the output, then gate on it answering 200.
+      - name: Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1)
+        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
+        run: npx wrangler preview 2>&1 | tee preview.log && grep -Eo 'https://[a-z0-9.-]+workers.dev[^ ]*' preview.log | head -1 > preview-url.txt && test -s preview-url.txt && curl -sf -o /dev/null -w '%{http_code}' "$(cat preview-url.txt)" | grep 200
