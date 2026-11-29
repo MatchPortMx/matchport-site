@@ -86,3 +86,22 @@ npm run build                # build before lighthouse/a11y
 npx lhci autorun             # Lighthouse budgets against dist/client
 npx playwright test          # axe scans against dist/client (serve-dist.mjs)
 ```
+
+## Gitleaks efficacy probe (SFN-12)
+
+The gitleaks gate's efficacy — the custom rules in `.gitleaks.toml` plus the
+default rules inherited via `[extend] useDefault = true` — is provable any
+time with:
+
+```sh
+bash scripts/gitleaks-probe.sh
+```
+
+The probe assembles synthetic samples for each secret shape the project
+cares about (a Resend key with an underscore, an `EMAIL_HASH_SALT` value, a
+Neon DSN, an AWS access key id, a GitHub PAT), scans them with the same
+sha256-pinned gitleaks image CI uses, and asserts every shape is caught —
+while the two Cloudflare-documented Turnstile test constants (public values,
+not secrets) stay unflagged. CI runs that pinned image in **git mode over
+the full history** (`fetch-depth: 0`); the probe covers working-tree mode
+against the mounted repo config.
