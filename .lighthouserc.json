@@ -2,7 +2,7 @@
   "ci": {
     "collect": {
       "staticDistDir": "dist/client",
-      "numberOfRuns": 1,
+      "numberOfRuns": 3,
       "autodiscoverUrlBlocklist": [
         "/aviso-de-privacidad/index.html",
         "/terminos/index.html"

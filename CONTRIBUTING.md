@@ -45,7 +45,15 @@ Job essentials:
   (`npm audit --omit=dev --audit-level=high`); a second full audit over all
   deps (build toolchain included) is report-only.
 - **lighthouse** — budgets: performance, accessibility, best-practices, seo
-  each ≥ 0.9 (`.lighthouserc.json`).
+  each ≥ 0.9 (`.lighthouserc.json`), 3 runs per page (median smoothing).
+  **Blocklist ↔ noindex coupling:** `autodiscoverUrlBlocklist` excludes
+  `/aviso-de-privacidad/` and `/terminos/` **only because those pages carry
+  `noindex` while their legal content is `status: draft`**. When counsel
+  approves the legal texts and the `noindex` lifts, **remove the two blocklist
+  entries** so Lighthouse audits the live pages again — otherwise they
+  silently re-enter production scope unaudited. The coupling lives here, not
+  in the config: `@lhci/cli` 0.16.1 parses `.lighthouserc.json` with plain
+  `JSON.parse` (no JSON5 comments), so the file must stay comment-free.
 - **a11y** — axe-core via Playwright: zero serious/critical violations on
   `/`, `/aviso-de-privacidad/`, `/terminos/`.
 

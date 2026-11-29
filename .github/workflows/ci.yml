@@ -122,11 +122,31 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Browser pinned (review fold ⚙️L3): the a11y job pins Chromium through
+      # the lockfile-controlled Playwright — the lighthouse job must not lean
+      # on the runner's ambient, unpinned Chrome. `npx playwright install
+      # chromium` (no --with-deps: the ubuntu-latest image already carries the
+      # shared libraries; revisit if a run proves otherwise) downloads the
+      # revision the lockfile-pinned @playwright/test 1.65.1 maps to.
+      - run: npx playwright install chromium
       - run: npm run build
+      # Resolve the Playwright-installed chromium binary (~/.cache/ms-playwright)
+      # dynamically via @playwright/test's own executablePath() and assert it
+      # exists before Lighthouse runs — chrome-launcher (used by Lighthouse)
+      # honors CHROME_PATH with top priority, so the SAME pinned browser the
+      # a11y job uses is the one Lighthouse audits with.
+      - name: Resolve the Playwright-pinned Chromium (CHROME_PATH)
+        run: |
+          CHROME_BIN="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          test -n "$CHROME_BIN"
+          test -x "$CHROME_BIN"
+          echo "CHROME_PATH=$CHROME_BIN" >> "$GITHUB_ENV"
+          echo "Lighthouse browser: $CHROME_BIN"
       # LHCI runs against the local dist build (see CONTRIBUTING.md — the
       # per-PR Cloudflare Preview URL moves here once LP-0 lands: plan ⚙️H3).
       # Budgets (plan §6.2): performance, accessibility, best-practices, seo
-      # each ≥ 0.9 — .lighthouserc.json.
+      # each ≥ 0.9 — .lighthouserc.json. numberOfRuns: 3 (median smoothing,
+      # review fold ⚙️L1 — the check is required, single-run flakes cost PRs).
       - run: npx lhci autorun
 
   a11y:
