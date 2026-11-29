@@ -50,6 +50,7 @@ it.each(['500', 'network error'])(
       url,
       expect.objectContaining({
         method: 'POST',
+        redirect: 'manual',
         body: JSON.stringify(capturedConfirmationEmails[0]),
       }),
     )
