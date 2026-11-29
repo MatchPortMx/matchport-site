@@ -109,6 +109,28 @@ npx lhci autorun             # Lighthouse budgets against dist/client
 npx playwright test          # axe scans against dist/client (serve-dist.mjs)
 ```
 
+## Monitoring & publish-readiness scans (PR-9)
+
+Two operator scripts ship with the repo — they are verification tools, **not
+CI gates**:
+
+- `bash scripts/header-scan.sh [base-url]` — asserts the full security-header
+  / CSP baseline: HSTS, X-Content-Type-Options, Referrer-Policy on `GET /`,
+  the meta-vs-`_headers` CSP split (script-src hash-based, no
+  `'unsafe-inline'`/`'unsafe-eval'`), the in-route baseline on
+  `/api/health` + `/api/confirm`, and worker internals 404. Default target
+  is the local `wrangler dev` at `http://localhost:8787` (build first, and
+  give it a throwaway `.dev.vars` with test constants); re-run against
+  `https://www.matchport.com.mx` after the LP-6 cut-over.
+- `bash scripts/dns-verify.sh` — the LP-4 DNS/email verification tool
+  (MX/SPF/DMARC/CAA/autodiscover, the Resend subdomain SPF/DKIM, the
+  external-rua DMARC authorization). Before Daniel executes LP-4 every check
+  fails **by design**; it is intentionally not wired into `ci.yml`.
+
+The monitoring design and runbooks (UptimeRobot, the form-error alert, the
+Neon cold-start note) live in `docs/monitoring.md`; the launch gate itself is
+`docs/lp5-readiness-checklist.md`.
+
 ## Gitleaks efficacy probe (SFN-12)
 
 The gitleaks gate's efficacy — the custom rules in `.gitleaks.toml` plus the
