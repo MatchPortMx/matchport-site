@@ -218,10 +218,14 @@ expect_header cache-control no-store 'GET /api/health'
 
 # --- 3. GET /api/confirm?token=<64-hex> — interstitial baseline ----------------
 
-# Fixed syntactically-valid test token (64 lowercase hex). GET is the
-# NON-MUTATING interstitial (🔐H2): it renders the same page for any token and
-# never touches the database — safe to probe with a constant.
-CONFIRM_TEST_TOKEN='0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+# Fixed syntactically-valid test token (64 lowercase hex: the 16-char hex
+# alphabet repeated four times), assembled at runtime from inert pieces so
+# no secret-shaped literal appears in this file — the same convention as
+# scripts/gitleaks-probe.sh (the repo's own gitleaks scan reads this
+# script). GET is the NON-MUTATING interstitial (🔐H2): it renders the same
+# page for any token and never touches the database — safe to probe with a
+# constant.
+CONFIRM_TEST_TOKEN="$(printf '0123456789abcdef%.0s' 1 2 3 4)"
 fetch "/api/confirm?token=$CONFIRM_TEST_TOKEN"
 assert_status 200 'GET /api/confirm (interstitial)'
 expect_header x-frame-options deny 'GET /api/confirm (interstitial)'

@@ -1,0 +1,8 @@
+# b28742f introduced scripts/header-scan.sh with a 64-hex test constant
+# (0123456789abcdef x4) that gitleaks' default generic-api-key rule flags.
+# It is an inert, deterministic dummy — not a secret (the GET /api/confirm
+# interstitial never checks it against the database). The literal was
+# replaced by runtime assembly in the follow-up commit; this ignore covers
+# only that one historical finding so the full-history scan stays clean
+# without rewriting local history.
+b28742f0b6db6f8cb7fa7700ffc921b30a2c29fe:scripts/header-scan.sh:generic-api-key:224
