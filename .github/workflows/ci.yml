@@ -1,0 +1,286 @@
+# Continuous Integration for matchport-site.
+#
+# Jobs (display order only — they run in PARALLEL as independent jobs, this
+# is not a dependency chain):
+#   gitleaks → lint → typecheck → unit → audit → lighthouse → a11y → preview
+# gitleaks is fail-fast BY PLACEMENT: listed first, its full-history scan
+# starts right after checkout, and a leak aborts the run there (plan §2;
+# 🔐L4 full-history scan in git mode; ⚙️H1 MIT CLI, not the org-licensed
+# action). The scan passes .gitleaks.toml EXPLICITLY (--config, 🔐L2) and
+# the gitleaks job also runs the efficacy probe
+# (scripts/gitleaks-probe.sh) as a second gate.
+#
+# Hardening choices:
+# - Third-party actions pinned by commit SHA (tags are mutable).
+# - gitleaks image pinned by sha256 digest (v8.30.1).
+# - Pin provenance: the action SHAs and the gitleaks image digest above are
+#   the same pins battle-tested in the Matchport app repo's CI — that is
+#   their verification provenance (not re-verifiable offline from here).
+# - Concurrency group per workflow+ref; superseded runs are cancelled.
+# - 20-minute timeout on every job — a hung job never burns the runner.
+# - Least privilege: top-level `permissions: contents: read` only.
+# - Every install is `npm ci` (lockfile-reproducible, plan 🔐M7 — never
+#   `npm install` in CI).
+# - `preview` self-skips until the CF_API_TOKEN + CF_ACCOUNT_ID repo secrets
+#   exist (LP-0); it is NOT in the branch-protection required-check list.
+#   PR previews NEVER run `wrangler deploy` — it promotes to production and
+#   is reserved for main→production in LP-6 (plan ⚙️R2-N1).
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history: gitleaks in git mode scans every commit, not just the
+      # latest push (plan 🔐L4). The config is passed EXPLICITLY (--config,
+      # review fold 🔐L2) — auto-discovery would silently fall back to
+      # defaults-only (still green) if .gitleaks.toml were ever renamed or
+      # moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: gitleaks (git mode, full history, explicit config)
+        run: >-
+          docker run --rm -v "$PWD:/repo"
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --config /repo/.gitleaks.toml --redact --verbose
+      # Efficacy gate (review fold 🔐L2): the scan above proves "no leaks";
+      # the probe below proves the rules would actually CATCH one — rule
+      # efficacy as a CI gate, not a one-off. Its report parser needs node
+      # (no npm ci — plain node is enough).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: bash scripts/gitleaks-probe.sh
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx biome ci .
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Generates .astro/types.d.ts (astro:content module + collection types)
+      # so tsc --noEmit can compile src/content.config.ts on a fresh checkout.
+      - run: npx astro sync
+      - run: npx astro check
+      - run: npx tsc --noEmit
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Blocking (plan ⚙️L2): high/critical advisories in PRODUCTION deps fail
+      # the pipeline. Moderate findings are reported, not blocking.
+      - name: npm audit --omit=dev --audit-level=high (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      # Report-only (plan 🔐M7): the same audit-level over ALL dependencies,
+      # build toolchain included. Dev deps never ship to production, so a
+      # dev-only high advisory must not block the pipeline — but it must be
+      # visible here and in the Dependabot security queue, not silently green.
+      - name: npm audit --audit-level=high (report-only, all deps)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Browser pinned (review fold ⚙️L3): the a11y job pins Chromium through
+      # the lockfile-controlled Playwright — the lighthouse job must not lean
+      # on the runner's ambient, unpinned Chrome. `npx playwright install
+      # chromium` (no --with-deps: the ubuntu-latest image already carries the
+      # shared libraries; revisit if a run proves otherwise) downloads the
+      # revision the lockfile-pinned @playwright/test 1.65.1 maps to.
+      - run: npx playwright install chromium
+      - run: npm run build
+      # Resolve the Playwright-installed chromium binary (~/.cache/ms-playwright)
+      # dynamically via @playwright/test's own executablePath() and assert it
+      # exists before Lighthouse runs — chrome-launcher (used by Lighthouse)
+      # honors CHROME_PATH with top priority, so the SAME pinned browser the
+      # a11y job uses is the one Lighthouse audits with.
+      - name: Resolve the Playwright-pinned Chromium (CHROME_PATH)
+        run: |
+          CHROME_BIN="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          test -n "$CHROME_BIN"
+          test -x "$CHROME_BIN"
+          echo "CHROME_PATH=$CHROME_BIN" >> "$GITHUB_ENV"
+          echo "Lighthouse browser: $CHROME_BIN"
+      # LHCI runs against the local dist build (see CONTRIBUTING.md — the
+      # per-PR Cloudflare Preview URL moves here once LP-0 lands: plan ⚙️H3).
+      # Budgets (plan §6.2): performance, accessibility, best-practices, seo
+      # each ≥ 0.9 — .lighthouserc.json. numberOfRuns: 3 (median smoothing,
+      # review fold ⚙️L1 — the check is required, single-run flakes cost PRs).
+      # --no-sandbox (set in .lighthouserc.json, collect.settings.chromeFlags): AppArmor blocks unprivileged user namespaces on ubuntu runners, so chrome-launcher cannot start the CHROME_PATH-pinned lockfile Playwright Chromium without it (harmless on other machines).
+      - run: npx lhci autorun
+
+  a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # axe-core scans the locally served build (plan §6.1: zero
+      # serious/critical violations on every public page).
+      - run: npx playwright test
+
+  # PR preview deploy — branch-isolated Cloudflare Preview reading the
+  # `previews` block of wrangler.jsonc (preview Neon branch, RESEND_MODE=capture,
+  # Turnstile test keys). `wrangler deploy` is reserved for main→production
+  # (LP-6) and is NEVER run here: it promotes to 100% production traffic
+  # (plan ⚙️R2-N1). Until the CF_API_TOKEN + CF_ACCOUNT_ID repo secrets exist
+  # (LP-0 — Cloudflare account setup pending), this job self-skips after the
+  # cfg check. NOT part of the branch-protection required-check list
+  # (CONTRIBUTING.md).
+  #
+  # Secret handling (review fold 🔐I1+L3): the repo secret NAMES stay
+  # CF_API_TOKEN/CF_ACCOUNT_ID, but wrangler authenticates from the canonical
+  # CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID — the wrangler step maps them.
+  # Secrets are never exposed at job level: `npm ci`/`npm run build` run
+  # dependency lifecycle scripts, and a job-level `env:` would hand the token
+  # to every one of them. A first `cfg` step (no lifecycle scripts, no install)
+  # checks the secrets for emptiness ONLY and exports has_cf; every later step
+  # gates on it, and ONLY the wrangler step gets a step-level env: mapping.
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check Cloudflare secrets (emptiness only — no lifecycle scripts)
+        id: cfg
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_ACCOUNT_ID" ]; then
+            echo "has_cf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_cf=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Preview deploy skipped (no Cloudflare secrets yet)
+        if: steps.cfg.outputs.has_cf != 'true'
+        run: echo "CF_API_TOKEN/CF_ACCOUNT_ID not set — preview deploy self-skips until LP-0 lands. See CONTRIBUTING.md."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cfg.outputs.has_cf == 'true'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.cfg.outputs.has_cf == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # No secret env here BY DESIGN (🔐I1+L3): npm ci runs package
+      # postinstall lifecycle scripts; they must never see the CF token.
+      - run: npm ci && npm run build
+        if: steps.cfg.outputs.has_cf == 'true'
+      # Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1).
+      #
+      # URL extraction (review fold ⚙️M1): `wrangler preview --json` — verified
+      # against the PINNED wrangler 4.168.0 (`npx wrangler preview --help` +
+      # bundled source) — prints exactly one JSON object on stdout
+      # ({preview:{urls:[…]}}; warnings on stderr), so the URL is parsed from
+      # structured output, not scraped from human-readable text.
+      # scripts/preview-url.mjs extracts it (preview.urls first, then
+      # deployment.urls) and rejects anything that is not an https:// URL.
+      # `--name` is required: actions/checkout leaves a detached HEAD, and the
+      # pinned wrangler derives the Preview name from `git branch
+      # --show-current` (empty on detached HEAD → hard error); GITHUB_HEAD_REF
+      # (PR head branch) / GITHUB_REF_NAME (push branch) keeps previews
+      # branch-isolated.
+      #
+      # Gate (review fold ⚙️M2): accept 200 OR a 301/302/303/307/308 redirect —
+      # once preview-scoped Cloudflare Access exists (plan B2/🔐R2-N6) a bare
+      # curl gets a 302 challenge, which proves the preview is up AND
+      # protected. PR-8 upgrades this to an Access service-token
+      # authenticated gate (CONTRIBUTING.md).
+      - name: Branch-isolated preview (never `wrangler deploy` — plan ⚙️R2-N1)
+        if: steps.cfg.outputs.has_cf == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          npx wrangler preview --name "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" --json \
+            > preview-output.json 2> preview-stderr.log
+          PREVIEW_URL="$(node scripts/preview-url.mjs preview-output.json)" || {
+            echo "preview-url: could not extract the Preview URL — wrangler output follows:" >&2
+            cat preview-output.json preview-stderr.log >&2 || true
+            exit 1
+          }
+          printf '%s\n' "$PREVIEW_URL" | tee preview-url.txt
+          set +e
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$PREVIEW_URL")"
+          curl_exit=$?
+          set -e
+          if [ "$curl_exit" -ne 0 ] || [ -z "$code" ]; then
+            echo "preview gate failed: curl exited $curl_exit (HTTP code '$code') for $PREVIEW_URL" >&2
+            cat preview-stderr.log >&2 || true
+            exit 1
+          fi
+          case "$code" in
+            200)
+              echo "preview gate: $PREVIEW_URL answered 200"
+              ;;
+            301|302|303|307|308)
+              echo "preview gate: $PREVIEW_URL answered $code (redirect — Cloudflare Access challenge: preview is up AND protected)"
+              ;;
+            *)
+              echo "preview gate failed: $PREVIEW_URL answered $code (expected 200 or a 301/302/303/307/308 redirect)" >&2
+              exit 1
+              ;;
+          esac
