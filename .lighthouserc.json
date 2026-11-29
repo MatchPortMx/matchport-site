@@ -6,7 +6,10 @@
       "autodiscoverUrlBlocklist": [
         "/aviso-de-privacidad/index.html",
         "/terminos/index.html"
-      ]
+      ],
+      "settings": {
+        "chromeFlags": ["--no-sandbox"]
+      }
     },
     "assert": {
       "assertions": {

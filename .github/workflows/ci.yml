@@ -164,6 +164,7 @@ jobs:
       # Budgets (plan §6.2): performance, accessibility, best-practices, seo
       # each ≥ 0.9 — .lighthouserc.json. numberOfRuns: 3 (median smoothing,
       # review fold ⚙️L1 — the check is required, single-run flakes cost PRs).
+      # --no-sandbox (set in .lighthouserc.json, collect.settings.chromeFlags): AppArmor blocks unprivileged user namespaces on ubuntu runners, so chrome-launcher cannot start the CHROME_PATH-pinned lockfile Playwright Chromium without it (harmless on other machines).
       - run: npx lhci autorun
 
   a11y:
