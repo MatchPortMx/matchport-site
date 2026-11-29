@@ -5,10 +5,10 @@ deliberately **not** watched. The design target is the failure mode this whole
 landing packet exists to prevent: the old page silently lost **every**
 submission for weeks while looking healthy. Two independent signals cover it:
 
-| Signal | Mechanism | Catches | Plan ID |
-| ------ | --------- | ------- | ------- |
-| Site availability | UptimeRobot free, `GET /` + `GET /api/health` | Worker down, zone/DNS breakage, prod misconfiguration (via the health guard) | ⚙️H4 |
-| Form errors | Analytics Engine data points → retention cron query → Resend email | Dead Resend key, Neon outage, Turnstile failure, validation storms | ⚙️H5 |
+| Signal            | Mechanism                                                          | Catches                                                                      | Plan ID |
+| ----------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------- |
+| Site availability | UptimeRobot free, `GET /` + `GET /api/health`                      | Worker down, zone/DNS breakage, prod misconfiguration (via the health guard) | ⚙️H4    |
+| Form errors       | Analytics Engine data points → retention cron query → Resend email | Dead Resend key, Neon outage, Turnstile failure, validation storms           | ⚙️H5    |
 
 Both alert to **`contacto@matchport.mx`**. Combined run cost: **$0/mo**.
 
@@ -59,11 +59,11 @@ added later as a second channel (free tier) — email is the launch baseline.
    verification email UptimeRobot sends to that inbox.
 3. Optional now or later: connect the Slack integration and route both
    monitors to it as a second channel.
-4. **Add monitor 1** — type *HTTP(s)*, URL
-   `https://www.matchport.com.mx/`, interval *5 minutes*.
-5. **Add monitor 2** — type *HTTP(s)*, URL
-   `https://www.matchport.com.mx/api/health`, interval *5 minutes*.
-6. **Prove the alert path**: use UptimeRobot's *test alert* (or pause a
+4. **Add monitor 1** — type _HTTP(s)_, URL
+   `https://www.matchport.com.mx/`, interval _5 minutes_.
+5. **Add monitor 2** — type _HTTP(s)_, URL
+   `https://www.matchport.com.mx/api/health`, interval _5 minutes_.
+6. **Prove the alert path**: use UptimeRobot's _test alert_ (or pause a
    monitor for >2 checks) and confirm the notification lands at
    `contacto@matchport.mx`. Do not skip this — an untested contact is how
    alerting silently dies.
@@ -87,7 +87,7 @@ explicit delivery mechanism, built across PR-5 and PR-7:
    data (no email, no IP — path + outcome + count only).
 2. **Query.** The retention cron Worker (`matchport-retention-cron`, daily
    **04:17 UTC**) queries the AE dataset through the **GraphQL Analytics
-   API** (`CF_ANALYTICS_API_TOKEN`, scoped to *Account Analytics: Read*) for
+   API** (`CF_ANALYTICS_API_TOKEN`, scoped to _Account Analytics: Read_) for
    non-success outcomes on `/api/pre-register` over the last **24 hours**.
 3. **Decide.** If the error count is **above the threshold — default 10 per
    24 h**, configurable via the cron Worker's `FORM_ERROR_ALERT_THRESHOLD`
@@ -130,7 +130,7 @@ compute has to be woken before the query runs.
   returns 200 without a database round-trip, so the 5-minute poll never
   touches Postgres. The earlier "keeps it warm-ish" idea from round-1 review
   is **dropped** as wrong: a 200-only route cannot warm anything.
-- Adding a `SELECT 1` to `/api/health` *would* keep compute always-on, but
+- Adding a `SELECT 1` to `/api/health` _would_ keep compute always-on, but
   it would burn compute-hours (CU-h) on every 5-minute poll around the clock
   — precisely the usage pattern Neon's free allowance exists to prevent. Not
   worth it at $0/mo.
